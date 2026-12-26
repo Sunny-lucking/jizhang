@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小账本 · 低保真线框图 v0.4</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: #ececec; color: #1f1f1f; -webkit-font-smoothing: antialiased; line-height: 1.45;
+  }
+  .page { max-width: 1480px; margin: 0 auto; padding: 34px 32px 64px; }
+
+  /* ---------- 页面头部 ---------- */
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 16px; }
+  .page-head h1 { font-size: 24px; font-weight: 600; letter-spacing: .3px; }
+  .page-head h1 small { font-size: 13px; font-weight: 500; color: #666; margin-left: 10px; }
+  .page-meta { font-size: 12px; color: #777; line-height: 1.7; text-align: right; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 12px 16px; background: #f7f7f7; border: 1px solid #dcdcdc; border-radius: 12px; font-size: 12px; color: #555; margin-bottom: 30px; }
+  .legend b { color: #1f1f1f; font-weight: 600; }
+  .lg-item { display: inline-flex; align-items: center; gap: 7px; }
+  .lg-solid { width: 26px; height: 14px; border: 1.5px solid #555; border-radius: 4px; background: #fff; }
+  .lg-dash { width: 26px; height: 14px; border: 1.5px dashed #444; border-radius: 4px; background: #fafafa; }
+  .lg-num { width: 16px; height: 16px; border-radius: 50%; background: #1f1f1f; color: #fff; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+
+  /* ---------- 画板 ---------- */
+  .board { display: flex; flex-wrap: wrap; gap: 34px 26px; align-items: flex-start; }
+  .frame { width: 360px; }
+  .frame.wide { flex: 1 1 100%; width: auto; }
+  .frame-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 24px; }
+  .frame-hd .no { display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 7px; border-radius: 6px; background: #1f1f1f; color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .5px; }
+  .frame-hd .name { font-size: 14px; font-weight: 600; }
+  .frame-hd .sub { font-size: 12px; color: #777; }
+  .frame-hd .tag { margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: .6px; padding: 2px 7px; border-radius: 999px; border: 1px solid #9a9a9a; color: #555; background: #fff; }
+  .frame-hd .tag.new { border-color: #1f1f1f; background: #1f1f1f; color: #fff; }
+
+  /* ---------- 手机外框 ---------- */
+  .phone { width: 360px; padding: 8px; background: #fff; border: 2px solid #1c1c1c; border-radius: 34px; }
+  .vp { width: 340px; height: 700px; background: #fff; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+
+  /* 通用原子 */
+  .row { display: flex; }
+  .between { justify-content: space-between; }
+  .center { align-items: center; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+  .gap4 { gap: 4px; } .gap6 { gap: 6px; } .gap8 { gap: 8px; } .gap10 { gap: 10px; }
+  .muted { color: #8a8a8a; }
+  .tiny { font-size: 10.5px; }
+  .b { font-weight: 600; }
+  .divider { height: 1px; background: #ececec; margin: 6px 0; }
+  .dots { width: 24px; height: 18px; display: inline-flex; align-items: center; justify-content: center; color: #8a8a8a; font-size: 13px; letter-spacing: 1px; flex: none; }
+
+  .sb { height: 22px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 10px; color: #999; flex: none; }
+  .body { flex: 1 1 auto; overflow: hidden; padding: 8px 10px 0; display: flex; flex-direction: column; gap: 8px; }
+
+  /* 底部 Tab */
+  .tabbar { height: 56px; flex: none; border-top: 1px solid #e4e4e4; background: #fff; display: grid; grid-template-columns: 1fr 1fr 56px 1fr; align-items: center; padding-bottom: 2px; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: #9c9c9c; }
+  .tab .ticon { width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 4px; }
+  .tab.on { color: #1f1f1f; font-weight: 600; }
+  .fab-slot { display: flex; justify-content: center; }
+  .fab { width: 46px; height: 46px; border-radius: 50%; background: #1f1f1f; color: #fff; font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 5px #fff; margin-top: -16px; }
+
+  /* 顶部栏 */
+  .tb { flex: none; display: flex; align-items: center; padding: 4px 12px 2px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 9px; background: #1f1f1f; color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .brand .bt { font-size: 14px; font-weight: 600; line-height: 1.2; }
+  .brand .bs { font-size: 10px; color: #8a8a8a; line-height: 1.3; }
+
+  /* 按钮 */
+  .btn { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #1f1f1f; background: #fff; color: #1f1f1f; font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 999px; font-family: inherit; white-space: nowrap; flex: none; }
+  .btn-sm { padding: 5px 12px; font-size: 11px; }
+  .btn-dark { background: #1f1f1f; color: #fff; }
+  .btn-block { width: 100%; border-radius: 12px; padding: 11px 0; font-size: 13px; }
+  .btn-ghost { border-color: #cfcfcf; color: #555; }
+  .lnk { font-size: 11px; font-weight: 600; color: #1f1f1f; text-decoration: underline; text-underline-offset: 2px; flex: none; }
+
+  /* 卡片 */
+  .card { border: 1px solid #e2e2e2; border-radius: 14px; background: #fff; padding: 10px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #e6e6e6; border: 1px solid #d0d0d0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #555; flex: none; }
+  .avatar.lg { width: 42px; height: 42px; font-size: 15px; }
+  .icon-sq { width: 32px; height: 32px; border-radius: 10px; background: #efefef; border: 1px solid #dcdcdc; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #444; flex: none; }
+  .icon-sq.on { background: #1f1f1f; border-color: #1f1f1f; color: #fff; }
+  .name { font-size: 12px; font-weight: 600; }
+  .cat { font-size: 12px; font-weight: 600; }
+  .amt { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .note { font-size: 11px; color: #4d4d4d; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subline { font-size: 10px; color: #8a8a8a; margin-top: 2px; }
+
+  /* 胶囊标签与回应 */
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; border: 1px solid #d6d6d6; border-radius: 999px; font-size: 10.5px; color: #444; background: #fff; white-space: nowrap; }
+  .pill.on { background: #1f1f1f; border-color: #1f1f1f; color: #fff; font-weight: 600; }
+  .tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #ededed; color: #555; font-size: 10px; white-space: nowrap; flex: none; }
+  .tag.outline { background: #fff; border: 1px solid #1f1f1f; color: #1f1f1f; font-weight: 600; }
+
+  /* 分段控件 */
+  .seg { display: flex; background: #f0f0f0; border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
+  .seg > span { flex: 1 1 0; text-align: center; font-size: 11.5px; line-height: 24px; color: #777; border-radius: 8px; }
+  .seg > span.on { background: #1f1f1f; color: #fff; font-weight: 600; }
+
+  /* 虚线新增标记 */
+  .new { position: relative; border: 1.5px dashed #555; border-radius: 12px; background: #fafafa; }
+  .mark { position: absolute; top: -9px; right: -9px; width: 17px; height: 17px; border-radius: 50%; background: #1f1f1f; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; z-index: 3; line-height: 1; }
+  .seg.new > .mark { right: -6px; top: -8px; }
+  .mark.static { position: static; flex: none; }
+  .mark.fl { position: absolute; top: -9px; left: -9px; right: auto; }
+
+  /* 提示条 */
+  .notice { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 10.5px; color: #444; margin: 0 2px; }
+  .notice .lnk { margin-right: 6px; }
+
+  /* 今日聚合提示 */
+  .loadhint { text-align: center; font-size: 10px; color: #aaa; padding: 4px 0 0; }
+  .today-hint { font-size: 10.5px; color: #8a8a8a; padding: 0 6px; flex: none; }
+
+  /* ---------- 02 记一笔弹层 ---------- */
+  .dim { height: 118px; flex: none; background: #d7d7d7; padding: 14px 12px 0; margin-top: -22px; }
+  .ghost { height: 74px; border-radius: 12px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.9); }
+  .sheet { flex: 1 1 auto; margin-top: -18px; background: #fff; border-radius: 22px 22px 0 0; padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .handle { width: 36px; height: 4px; border-radius: 999px; background: #d5d5d5; margin: 0 auto 2px; flex: none; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; padding: 0 2px; }
+  .amt-row { display: flex; align-items: baseline; gap: 5px; padding: 2px 4px 2px; border-bottom: 2px solid #1f1f1f; margin: 0 2px 4px; }
+  .amt-row .yen { font-size: 15px; color: #555; font-weight: 600; }
+  .amt-row .amt-big { font-size: 30px; font-weight: 600; letter-spacing: .5px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .caret { width: 2px; height: 24px; background: #1f1f1f; margin-left: 2px; align-self: center; }
+  .grid-cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 2px; flex: none; }
+  .cat-i { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: #666; padding: 2px 0; }
+  .cat-i.on { color: #1f1f1f; font-weight: 600; }
+  .lbl { font-size: 11px; color: #8a8a8a; width: 30px; flex: none; }
+  .field { height: 36px; border: 1px solid #dcdcdc; border-radius: 10px; display: flex; align-items: center; padding: 0 11px; font-size: 11.5px; background: #fff; white-space: nowrap; }
+  .field.ph { color: #a8a8a8; }
+  .public { padding: 10px 12px 9px; display: flex; flex-direction: column; gap: 2px; }
+  .ptitle { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .psub { font-size: 10px; color: #8a8a8a; margin-top: 2px; }
+  .toggle { width: 36px; height: 21px; border-radius: 999px; background: #d2d2d2; position: relative; flex: none; transition: none; }
+  .toggle::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .toggle.on { background: #1f1f1f; }
+  .toggle.on::after { left: 17.5px; }
+
+  /* ---------- 03 明细 ---------- */
+  .month-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 11px; border: 1px solid #ddd; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .sumcard { border: 1px solid #e2e2e2; border-radius: 14px; padding: 11px 12px 10px; }
+  .sum-main { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .3px; line-height: 1.2; }
+  .sum-side { text-align: right; font-size: 10.5px; color: #777; line-height: 1.7; }
+  .sum-side b { font-size: 12px; color: #1f1f1f; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .prog { height: 6px; border-radius: 999px; background: #ececec; overflow: hidden; margin-top: 8px; }
+  .prog i { display: block; height: 100%; width: 43%; background: #1f1f1f; border-radius: 999px; }
+  .prog-cap { display: flex; justify-content: space-between; font-size: 10px; color: #8a8a8a; margin-top: 4px; }
+  .date-hd { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #888; padding: 4px 4px 0; }
+  .tx { display: flex; align-items: center; gap: 9px; padding: 7px 4px; border-bottom: 1px solid #f1f1f1; }
+  .tx:last-child { border-bottom: none; }
+  .tx .txname { font-size: 12px; font-weight: 600; }
+  .tx .txsub { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #777; margin-top: 2px; white-space: nowrap; overflow: hidden; }
+  .tx .tximg { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---------- 05 我的 ---------- */
+  .me-card { display: flex; align-items: center; gap: 10px; padding: 11px 12px; }
+  .asset { padding: 11px 12px; }
+  .asset .lab { font-size: 10.5px; color: #888; }
+  .asset .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; letter-spacing: .3px; }
+  .sec-label { font-size: 10.5px; color: #8a8a8a; padding: 4px 6px 0; }
+  .set-row { padding: 10px 12px; display: flex; align-items: center; gap: 10px; margin: 0 2px; }
+  .set-row .st { font-size: 12.5px; font-weight: 600; }
+  .set-row .ss { font-size: 10px; color: #8a8a8a; margin-top: 2px; line-height: 1.45; }
+  .menu { padding: 2px 6px; }
+  .menu-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 9px 4px; border-bottom: 1px solid #f1f1f1; }
+  .menu-row:last-child { border-bottom: none; }
+  .menu-row .chev { color: #aaa; font-size: 12px; }
+  .ver { text-align: center; font-size: 9.5px; color: #aaa; padding: 2px 0 6px; }
+
+  /* ---------- 06 举报 ---------- */
+  .report-sheet { padding: 8px 14px 14px; gap: 6px; }
+  .radio-row { display: flex; align-items: center; gap: 9px; height: 38px; border-bottom: 1px solid #f0f0f0; font-size: 12px; color: #333; }
+  .rd { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #9c9c9c; flex: none; display: flex; align-items: center; justify-content: center; }
+  .radio-row.on .rd { border-color: #1f1f1f; }
+  .radio-row.on .rd::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #1f1f1f; }
+  .radio-row.on { font-weight: 600; }
+  .textarea { border: 1px solid #dcdcdc; border-radius: 10px; padding: 8px 10px; font-size: 11px; color: #a8a8a8; height: 60px; }
+  .report-acts { display: flex; gap: 8px; margin-top: 4px; }
+  .report-acts .btn { flex: 1 1 0; border-radius: 12px; padding: 10px 0; font-size: 12.5px; }
+
+  /* ---------- 桌面端 ---------- */
+  .desk { display: grid; grid-template-columns: 150px 1fr 196px; height: 452px; background: #fff; border: 2px solid #1c1c1c; border-radius: 16px; overflow: hidden; }
+  .d-side { background: #f6f6f6; border-right: 1px solid #e2e2e2; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #555; }
+  .d-brand { display: flex; align-items: center; gap: 7px; padding: 2px 4px 10px; }
+  .d-brand .logo { width: 24px; height: 24px; border-radius: 8px; background: #1f1f1f; color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .d-brand b { font-size: 12px; color: #1f1f1f; }
+  .d-nav { padding: 6px 8px; border-radius: 8px; display: flex; align-items: center; gap: 6px; }
+  .d-nav.on { background: #1f1f1f; color: #fff; font-weight: 600; }
+  .d-nav .sq { width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; flex: none; }
+  .d-sep { height: 1px; background: #e3e3e3; margin: 7px 4px; }
+  .d-btn { margin-top: auto; background: #1f1f1f; color: #fff; text-align: center; font-weight: 600; border-radius: 10px; padding: 8px 0; font-size: 11.5px; }
+  .d-user { display: flex; align-items: center; gap: 6px; padding: 9px 4px 2px; font-size: 10.5px; color: #555; }
+  .d-main { padding: 14px 18px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+  .d-main-hd { display: flex; align-items: baseline; justify-content: space-between; }
+  .d-main-hd b { font-size: 14px; }
+  .d-rail { border-left: 1px solid #e2e2e2; background: #fafafa; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 10.5px; }
+  .rail-card { border: 1px solid #e2e2e2; border-radius: 12px; background: #fff; padding: 10px; }
+  .rail-card .rt { font-size: 11px; font-weight: 600; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+  .rail-card .rt span { font-size: 9.5px; color: #888; font-weight: 400; }
+  .rail-num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .rail-sub { color: #666; line-height: 1.6; margin-top: 4px; }
+
+  /* 今日聚合提示 */
+
+  /* 说明列表 */
+  .notes { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .notes li { display: flex; gap: 7px; font-size: 11.5px; color: #555; line-height: 1.55; }
+  .notes li .n { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; background: #1f1f1f; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+  .notes li b { color: #1f1f1f; font-weight: 600; }
+
+  .page-foot { margin-top: 40px; padding-top: 14px; border-top: 1px solid #d6d6d6; font-size: 11.5px; color: #777; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-head">
+    <h1>小账本 · 低保真线框图 <small>v0.4 · 2026-12-25</small></h1>
+    <div class="page-meta">首页「记账动态」广场（只有一条时间流）· 记一笔「公开到广场」设置<br>v0.4：去掉「热门」排序，广场按公开时间倒序；v0.3：去掉排行榜，底部改为 3 Tab + ＋<br>配套设计文档：docs/DESIGN.md</div>
+  </div>
+
+  <div class="legend">
+    <span class="lg-item"><b>图例</b></span>
+    <span class="lg-item"><span class="lg-solid"></span> 既有页面结构（实线）</span>
+    <span class="lg-item"><span class="lg-dash"></span> 新增 / 改动的关键部件（虚线）</span>
+    <span class="lg-item"><span class="lg-num">1</span> 交互说明，编号对应各图下方文字</span>
+    <span class="lg-item" style="color:#888">灰色块 = 头像 / 图标 / 图片占位；线框稿只用灰度，真实界面中收入为绿色、品牌色为珊瑚红</span>
+  </div>
+
+  <div class="board">
+
+    <!-- ================= 01 首页 · 广场（游客） ================= -->
+    <div class="frame">
+      <div class="frame-hd"><span class="no">01</span><span class="name">首页 · 记账动态广场</span><span class="sub">游客视角</span><span class="tag new">v0.4 调整</span></div>
+      <div class="phone"><div class="vp">
+        <div class="sb"><span>22:09</span><span>5G · 100%</span></div>
+        <div class="tb between">
+          <div class="brand"><div class="logo">账</div><div><div class="bt">小账本</div><div class="bs">大家的记账动态</div></div></div>
+          <button class="btn btn-sm">登录</button>
+        </div>
+        <div class="body">
+          <div class="notice new"><span class="mark">1</span><span class="grow">登录后可以点赞、回应，也能记下自己的每一笔</span><span class="lnk">登录</span></div>
+          <div class="today-hint new" style="padding:4px 6px 3px; margin-top:2px">今天已有 42 笔公开记录 · 按公开时间倒序</div>
+
+          <!-- 卡片 1：普通支出 -->
+          <div class="card">
+            <div class="row center gap8">
+              <div class="avatar">林</div>
+              <div class="grow"><span class="name">林小满</span>&nbsp;<span class="muted tiny">记了一笔 · 5 分钟前</span></div>
+              <div class="dots">···</div>
+            </div>
+            <div class="row center gap8" style="margin-top:8px">
+              <div class="icon-sq">餐</div>
+              <div class="grow">
+                <div class="row between center"><span class="cat">餐饮</span><span class="amt">-¥28.00</span></div>
+                <div class="note">公司楼下的牛肉面，加了个蛋</div>
+              </div>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <span class="pill">♡ 12</span><span class="pill">太会省了 3</span><span class="pill">同款消费 5</span><span class="pill">这也可以 2</span><span class="pill">心疼钱包 1</span>
+            </div>
+          </div>
+
+          <!-- 卡片 2：隐藏金额 -->
+          <div class="card">
+            <div class="row center gap8">
+              <div class="avatar">泽</div>
+              <div class="grow"><span class="name">阿泽</span>&nbsp;<span class="muted tiny">记了一笔 · 2 小时前</span></div>
+              <div class="dots">···</div>
+            </div>
+            <div class="row center gap8" style="margin-top:8px">
+              <div class="icon-sq">交</div>
+              <div class="grow">
+                <div class="row between center"><span class="cat">交通</span><span class="tag">金额已隐藏</span></div>
+                <div class="note">地铁通勤，今天也是绿色出行</div>
+                <div class="subline">记账日期 12月24日</div>
+              </div>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <span class="pill">♡ 5</span><span class="pill">同款消费 4</span><span class="pill">太会省了 1</span>
+            </div>
+          </div>
+
+          <!-- 卡片 3：收入 -->
+          <div class="card">
+            <div class="row center gap8">
+              <div class="avatar">陈</div>
+              <div class="grow"><span class="name">陈一</span>&nbsp;<span class="muted tiny">记了一笔 · 昨天 21:10</span></div>
+              <div class="dots">···</div>
+            </div>
+            <div class="row center gap8" style="margin-top:8px">
+              <div class="icon-sq">工</div>
+              <div class="grow">
+                <div class="row between center"><span class="cat">工资</span><span class="amt">+¥8,500.00</span></div>
+                <div class="note">11 月工资到账，先存后花</div>
+              </div>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <span class="pill">♡ 23</span><span class="pill">同款消费 6</span><span class="pill">这也可以 3</span>
+            </div>
+          </div>
+
+          <div class="loadhint">上拉加载更多</div>
+        </div>
+        <nav class="tabbar">
+          <div class="tab on"><span class="ticon"></span>首页</div>
+          <div class="tab"><span class="ticon"></span>账本</div>
+          <div class="fab-slot"><div class="fab">＋</div></div>
+          <div class="tab"><span class="ticon"></span>我的</div>
+        </nav>
+      </div></div>
+      <ul class="notes">
+        <li><span class="n">1</span><span>游客可浏览全部公开动态；提示条可关闭，点「登录」弹出共享 LoginSheet，登录后提示条消失。</span></li>
+        <li><span class="n">2</span><span><b>只有一条时间流</b>：按公开时间 `public_at` 倒序（最新在前），没有「热门 / 精选」这类二次排序，也没有排序切换控件。</span></li>
+        <li><span class="n">3</span><span>卡片只展示公开信息：昵称、头像、分类、金额（未隐藏时）、备注。右上「···」：他人是举报，自己是取消公开。</span></li>
+        <li><span class="n">4</span><span>隐藏金额的动态由服务端不返回金额，卡片只显示「金额已隐藏」；真实界面中回应胶囊带 emoji（👏🙋😮🥲）。</span></li>
+        <li><span class="n">5</span><span>游客点点赞 / 回应会先弹登录，登录后自动补上这次操作。</span></li>
+        <li><span class="n">6</span><span>列表上方小字「今天已有 42 笔公开记录」是全站中性的聚合数（`todayCount`），不指向任何人、不显示名次；0 条时不显示。</span></li>
+        <li><span class="n">7</span><span>滚动到底自动加载下一页，到底显示「没有更多了」。</span></li>
+      </ul>
+    </div>
+
+    <!-- ================= 02 记一笔 · 公开设置 ================= -->
+    <div class="frame">
+      <div class="frame-hd"><span class="no">02</span><span class="name">记一笔弹层 · 公开设置</span><span class="sub">打开状态示意</span><span class="tag new">v0.2 改动</span></div>
+      <div class="phone"><div class="vp">
+        <div class="dim"><div class="ghost"></div></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-head"><span class="muted">取消</span><span class="b">记一笔</span><span style="width:24px"></span></div>
+          <div class="seg"><span class="on">支出</span><span>收入</span></div>
+          <div class="amt-row"><span class="yen">¥</span><span class="amt-big">28.00</span><span class="caret"></span></div>
+          <div class="grid-cats">
+            <div class="cat-i on"><div class="icon-sq on">餐</div><span>餐饮</span></div>
+            <div class="cat-i"><div class="icon-sq">菜</div><span>买菜</span></div>
+            <div class="cat-i"><div class="icon-sq">零</div><span>零食</span></div>
+            <div class="cat-i"><div class="icon-sq">交</div><span>交通</span></div>
+            <div class="cat-i"><div class="icon-sq">购</div><span>购物</span></div>
+            <div class="cat-i"><div class="icon-sq">日</div><span>日用</span></div>
+            <div class="cat-i"><div class="icon-sq">住</div><span>住房</span></div>
+            <div class="cat-i"><div class="icon-sq">水</div><span>水电</span></div>
+            <div class="cat-i"><div class="icon-sq">通</div><span>通讯</span></div>
+            <div class="cat-i"><div class="icon-sq">娱</div><span>娱乐</span></div>
+            <div class="cat-i"><div class="icon-sq">医</div><span>医疗</span></div>
+            <div class="cat-i"><div class="icon-sq">他</div><span>其他</span></div>
+          </div>
+          <div class="row center gap8">
+            <span class="lbl">账户</span>
+            <div class="pills"><span class="pill on">现金</span><span class="pill">微信</span><span class="pill">银行卡</span></div>
+          </div>
+          <div class="row gap8">
+            <div class="field" style="flex: 0 0 86px;">今天 <span class="muted">▾</span></div>
+            <div class="field ph grow">写点备注…</div>
+          </div>
+          <div class="public new">
+            <span class="mark">1</span>
+            <div class="row center between">
+              <div><div class="ptitle">公开到广场</div><div class="psub">所有人可在首页看到你的分类、备注和金额</div></div>
+              <div class="toggle on"></div>
+            </div>
+            <div class="divider"></div>
+            <div class="row center between">
+              <div><div class="ptitle"><span class="mark static">2</span>隐藏金额</div><div class="psub">别人只看到分类和备注，金额显示「已隐藏」</div></div>
+              <div class="toggle"></div>
+            </div>
+          </div>
+          <div class="grow"></div>
+          <button class="btn btn-dark btn-block">保存</button>
+        </div>
+      </div></div>
+      <ul class="notes">
+        <li><span class="n">1</span><span><b>公开到广场</b>主开关默认关闭（示意图为打开状态）；打开后才出现「隐藏金额」副开关。</span></li>
+        <li><span class="n">2</span><span>开启「隐藏金额」后保存，接口不返回金额，广场卡片只显示「金额已隐藏」。</span></li>
+        <li><span class="n">3</span><span>公开的记录保存后排在广场最前面；关闭主开关（编辑时）即撤回公开，立即从广场消失。</span></li>
+        <li><span class="n">4</span><span>编辑记录时保留原来的公开 / 隐藏金额状态，主按钮变「保存修改」。</span></li>
+        <li><span class="n">5</span><span>游客点「＋」先弹登录弹窗，登录后才打开本弹层。</span></li>
+      </ul>
+    </div>
+
+    <!-- ================= 03 账本 · 明细 ================= -->
+    <div class="frame">
+      <div class="frame-hd"><span class="no">03</span><span class="name">账本 · 明细</span><span class="sub">新增公开徽标</span><span class="tag">v0.2 调整</span></div>
+      <div class="phone"><div class="vp">
+        <div class="sb"><span>22:09</span><span>5G · 100%</span></div>
+        <div class="tb between">
+          <span class="b" style="font-size:16px">账本</span>
+          <span class="month-chip">2026年12月 <span class="muted">▾</span></span>
+        </div>
+        <div class="body">
+          <div class="seg new"><span class="mark">1</span><span class="on">明细</span><span>统计</span><span>预算</span></div>
+          <div class="sumcard">
+            <div class="row between" style="align-items:flex-end">
+              <div><div class="tiny muted">本月支出</div><div class="sum-main">¥1,286.50</div></div>
+              <div class="sum-side">收入 <b>¥9,300.00</b><br>结余 <b>¥8,013.50</b></div>
+            </div>
+            <div class="prog"><i></i></div>
+            <div class="prog-cap"><span>总预算 ¥3,000</span><span>已用 43%</span></div>
+          </div>
+
+          <div class="date-hd"><span>12月25日 周五</span><span>支 ¥86.00 · 收 ¥0.00</span></div>
+          <div class="card" style="padding:0 10px; border-radius:12px">
+            <div class="tx">
+              <div class="icon-sq">餐</div>
+              <div class="grow">
+                <div class="txname">餐饮</div>
+                <div class="txsub"><span class="tag outline">公开</span>牛肉面</div>
+              </div>
+              <div class="tximg">-¥28.00</div>
+            </div>
+            <div class="tx">
+              <div class="icon-sq">交</div>
+              <div class="grow">
+                <div class="txname">交通</div>
+                <div class="txsub"><span class="tag outline">公开 · 隐藏金额</span>地铁通勤</div>
+              </div>
+              <div class="tximg">-¥6.00</div>
+            </div>
+            <div class="tx">
+              <div class="icon-sq">购</div>
+              <div class="grow">
+                <div class="txname">购物</div>
+                <div class="txsub">超市（仅自己可见，无徽标）</div>
+              </div>
+              <div class="tximg">-¥52.00</div>
+            </div>
+          </div>
+
+          <div class="date-hd"><span>12月24日 周四</span><span>支 ¥164.00 · 收 ¥8,500.00</span></div>
+          <div class="card" style="padding:0 10px; border-radius:12px">
+            <div class="tx">
+              <div class="icon-sq">娱</div>
+              <div class="grow">
+                <div class="txname">娱乐</div>
+                <div class="txsub"><span class="tag">已下架</span>电影票（仅自己可见）</div>
+              </div>
+              <div class="tximg">-¥56.00</div>
+            </div>
+            <div class="tx">
+              <div class="icon-sq">工</div>
+              <div class="grow">
+                <div class="txname">工资</div>
+                <div class="txsub"><span class="tag outline">公开</span>11 月工资</div>
+              </div>
+              <div class="tximg">+¥8,500.00</div>
+            </div>
+          </div>
+          <div class="loadhint">加载更早的记录</div>
+        </div>
+        <nav class="tabbar">
+          <div class="tab"><span class="ticon"></span>首页</div>
+          <div class="tab on"><span class="ticon"></span>账本</div>
+          <div class="fab-slot"><div class="fab">＋</div></div>
+          <div class="tab"><span class="ticon"></span>我的</div>
+        </nav>
+      </div></div>
+      <ul class="notes">
+        <li><span class="n">1</span><span>首页改为广场后，原「明细 / 统计 / 预算」收进<b>账本</b>顶部分段，底部「账本」Tab 高亮。</span></li>
+        <li><span class="n">2</span><span>公开过的记录显示「公开」徽标；隐藏金额的显示「公开 · 隐藏金额」；私密记录无徽标。</span></li>
+        <li><span class="n">3</span><span>点徽标或行尾「···」可修改公开设置 / 取消公开；移动端左滑露出「公开设置 / 编辑 / 删除」。</span></li>
+        <li><span class="n">4</span><span>被管理员下架的记录显示灰色「已下架」，仅自己可见，仍可编辑。</span></li>
+      </ul>
+    </div>
+
+    <!-- ================= 04 我的 · 隐私说明 ================= -->
+    <div class="frame">
+      <div class="frame-hd"><span class="no">04</span><span class="name">我的 · 隐私说明</span><span class="sub">只读说明，无开关</span><span class="tag">v0.3 改动</span></div>
+      <div class="phone"><div class="vp">
+        <div class="sb"><span>22:09</span><span>5G · 100%</span></div>
+        <div class="tb"><span class="b" style="font-size:16px">我的</span></div>
+        <div class="body">
+          <div class="card me-card">
+            <div class="avatar lg">林</div>
+            <div class="grow">
+              <div class="name" style="font-size:13.5px">林小满</div>
+              <div class="subline">linxx@mail.com · 资料来自统一登录</div>
+            </div>
+            <button class="btn btn-sm btn-ghost">退出登录</button>
+          </div>
+
+          <div class="card asset">
+            <div class="row between center">
+              <div><div class="lab">总资产（元）</div><div class="num">¥12,480.00</div></div>
+              <span class="tiny muted">账户管理 3 个 ›</span>
+            </div>
+          </div>
+
+          <div class="sec-label">隐私说明</div>
+          <div class="set-row new">
+            <span class="mark">1</span>
+            <div class="grow"><div class="st">公开到广场</div><div class="ss">没有全局开关：每条记录在记一笔时单独选择，默认不公开</div></div>
+            <span class="tag">按条设置</span>
+          </div>
+          <div class="set-row" style="border:1.5px dashed #cfcfcf; border-radius:12px; background:#fafafa">
+            <div class="grow"><div class="st">不做排行榜</div><div class="ss">这里不设排行榜，也不比较金额；你记了多少、花了多少，只有你自己看得到</div></div>
+            <span class="tag">v0.3 已去掉</span>
+          </div>
+
+          <div class="card menu" style="padding:2px 8px">
+            <div class="menu-row"><span>分类管理</span><span class="chev">›</span></div>
+            <div class="menu-row"><span>预算管理</span><span class="chev">›</span></div>
+            <div class="menu-row"><span>统计口径与隐私说明</span><span class="chev">›</span></div>
+          </div>
+          <div class="ver">小账本 v1.0 · 登录由培歌行统一提供</div>
+        </div>
+        <nav class="tabbar">
+          <div class="tab"><span class="ticon"></span>首页</div>
+          <div class="tab"><span class="ticon"></span>账本</div>
+          <div class="fab-slot"><div class="fab">＋</div></div>
+          <div class="tab on"><span class="ticon"></span>我的</div>
+        </nav>
+      </div></div>
+      <ul class="notes">
+        <li><span class="n">1</span><span>公开是「按条」选择，不设全局默认公开；此行为说明项，不是开关。</span></li>
+        <li><span class="n">2</span><span><b>不做排行榜</b>：v0.3 已取消「参与排行榜」开关与排行榜页面，这里只留一句说明，告诉用户数据不会被拿去排名。</span></li>
+        <li><span class="n">3</span><span>昵称、头像、邮箱来自主站 SSO，只读；退出登录会同步退出主站及其他应用的共享会话。</span></li>
+      </ul>
+    </div>
+
+    <!-- ================= 05 举报弹层 ================= -->
+    <div class="frame">
+      <div class="frame-hd"><span class="no">05</span><span class="name">举报弹层</span><span class="sub">他人动态 · 「···」→ 举报</span><span class="tag new">v0.2 新增</span></div>
+      <div class="phone"><div class="vp">
+        <div class="dim" style="height:168px"><div class="ghost" style="height:104px; position:relative"><span style="position:absolute; right:12px; top:8px; color:#777; letter-spacing:1px; font-size:13px">···</span><span class="mark fl" style="top:-8px; right:-8px; left:auto">1</span></div></div>
+        <div class="sheet report-sheet">
+          <div class="handle"></div>
+          <div class="sheet-head"><span class="muted">取消</span><span class="b">举报这条动态</span><span style="width:24px"></span></div>
+          <div class="row between center" style="padding:0 2px 4px">
+            <span class="tiny muted">动态作者：阿泽 · 交通</span>
+          </div>
+          <div class="radio-row on"><span class="rd"></span>垃圾广告</div>
+          <div class="radio-row"><span class="rd"></span>人身攻击</div>
+          <div class="radio-row"><span class="rd"></span>泄露隐私</div>
+          <div class="radio-row" style="border-bottom:none"><span class="rd"></span>其他</div>
+          <div class="textarea">补充说明（选填，最多 100 字）</div>
+          <div class="report-acts">
+            <button class="btn btn-ghost">取消</button>
+            <button class="btn btn-dark">提交举报</button>
+          </div>
+        </div>
+      </div></div>
+      <ul class="notes">
+        <li><span class="n">1</span><span>入口：他人动态卡片右上「···」→ 举报（图中灰色卡片右上角）；自己的动态没有举报，只有取消公开。</span></li>
+        <li><span class="n">2</span><span>同一用户对同一动态重复举报视为更新原因，只保留一条记录。</span></li>
+        <li><span class="n">3</span><span>管理员在 <b>/jz/admin</b>（口令页）查看举报并「下架 / 忽略 / 恢复」；下架后动态从广场消失，作者明细里标「已下架」。</span></li>
+        <li><span class="n">4</span><span>提交成功 toast「已收到举报，我们会尽快处理」并关闭弹层。</span></li>
+      </ul>
+    </div>
+
+    <!-- ================= 06 桌面端 ================= -->
+    <div class="frame wide">
+      <div class="frame-hd"><span class="no">06</span><span class="name">桌面端 · 首页广场</span><span class="sub">≥ 1200px（≥ 960px 起为左侧导航；右侧栏在 ≥ 1200px 出现）</span><span class="tag new">v0.3 调整</span></div>
+      <div class="desk">
+        <aside class="d-side">
+          <div class="d-brand"><div class="logo">账</div><b>小账本</b></div>
+          <div class="d-nav on"><span class="sq"></span>首页</div>
+          <div class="d-nav"><span class="sq"></span>账本</div>
+          <div class="d-nav"><span class="sq"></span>我的</div>
+          <div class="d-sep"></div>
+          <div class="d-nav"><span class="sq"></span>账户管理</div>
+          <div class="d-nav"><span class="sq"></span>分类管理</div>
+          <div class="d-btn">＋ 记一笔</div>
+          <div class="d-user"><div class="avatar" style="width:22px;height:22px;font-size:10px">林</div><span class="grow">林小满</span><span class="muted">退出</span></div>
+        </aside>
+        <main class="d-main">
+          <div class="d-main-hd"><b>大家的记账动态</b><span class="tiny muted">桌面端主列最大宽 600px，居中</span></div>
+          <div class="today-hint" style="padding:2px 0 4px">今天已有 42 笔公开记录 · 最新在前</div>
+          <div class="card" style="margin-top:2px">
+            <div class="row center gap8">
+              <div class="avatar">林</div>
+              <div class="grow"><span class="name">林小满</span>&nbsp;<span class="muted tiny">记了一笔 · 5 分钟前</span></div>
+              <div class="dots">···</div>
+            </div>
+            <div class="row center gap8" style="margin-top:8px">
+              <div class="icon-sq">餐</div>
+              <div class="grow">
+                <div class="row between center"><span class="cat">餐饮</span><span class="amt">-¥28.00</span></div>
+                <div class="note">公司楼下的牛肉面，加了个蛋</div>
+              </div>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <span class="pill">♡ 12</span><span class="pill">太会省了 3</span><span class="pill">同款消费 5</span><span class="pill">这也可以 2</span><span class="pill">心疼钱包 1</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row center gap8">
+              <div class="avatar">泽</div>
+              <div class="grow"><span class="name">阿泽</span>&nbsp;<span class="muted tiny">记了一笔 · 2 小时前</span></div>
+              <div class="dots">···</div>
+            </div>
+            <div class="row center gap8" style="margin-top:8px">
+              <div class="icon-sq">交</div>
+              <div class="grow">
+                <div class="row between center"><span class="cat">交通</span><span class="tag">金额已隐藏</span></div>
+                <div class="note">地铁通勤，今天也是绿色出行</div>
+              </div>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <span class="pill">♡ 5</span><span class="pill">同款消费 4</span><span class="pill">太会省了 1</span>
+            </div>
+          </div>
+        </main>
+        <aside class="d-rail">
+          <div class="rail-card">
+            <div class="rt">今日广场<span>北京时间</span></div>
+            <div class="rail-num">42 笔</div>
+            <div class="rail-sub">今天已有 42 笔公开记录<br>不显示名次，也不比较金额。<br>最近一条：6 分钟前</div>
+          </div>
+          <div class="rail-card">
+            <div class="rt">记账小贴士</div>
+            <div class="rail-sub">先记下来，再想怎么省。<br>随手一笔，比记得完美更重要。</div>
+          </div>
+        </aside>
+      </div>
+      <ul class="notes">
+        <li><span class="n">1</span><span>桌面端导航与手机一致：首页 / 账本 / 我的 + 账户 / 分类管理；「＋ 记一笔」固定在侧栏底部。</span></li>
+        <li><span class="n">2</span><span>记一笔在桌面端为居中对话框（同组件，宽 480px），不遮挡成整屏。</span></li>
+        <li><span class="n">3</span><span>≥ 1200px 的右侧栏：<b>今日广场卡</b>（全站今日公开记录数，来自 `/feed` 的 `todayCount`，无排名）+ 记账小贴士。</span></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="page-foot">
+    说明：本文件为低保真线框图，仅表达信息结构、交互入口与状态，不代表最终视觉（颜色、字体、间距、图标以设计文档 §9 的令牌与真实界面为准）。<br>
+    尺寸：手机线框内宽 340px（对应 375 设计稿等比缩小），视口高 700px；桌面线框宽 1360px 等比缩放显示。<br>
+    对应文档：<b>docs/DESIGN.md</b>（v0.4）· §4.1 首页广场 · §4.3 记一笔 · §5.3 公开与隐私规则 · §6 数据模型 · §7 API。<br>
+    v0.4 变更：去掉「热门」排序，广场只有按公开时间倒序的一条流，无排序切换。<br>
+    v0.3 变更：删除排行榜整屏（原 04）与「我的」里的参与开关；底部导航 4 Tab → 3 Tab + ＋；首页与桌面右侧栏只保留中性的「今日 N 笔公开记录」。
+  </div>
+
+</div>
+</body>
+</html>
