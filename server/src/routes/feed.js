@@ -4,6 +4,7 @@ import { query } from '../mysql.js';
 import { beijingNow, parseMsCursor, todayRange } from '../lib/date.js';
 import { REACTION_CODES, REPORT_REASONS, fail, toBool } from '../lib/validate.js';
 import { requireLogin } from '../lib/auth.js';
+import { parseTxImages } from '../lib/serialize.js';
 
 export const feedApi = Router();
 
@@ -75,7 +76,7 @@ feedApi.get(
 
     const params = [viewer];
     let sql = `
-      SELECT t.id, t.user_id, t.kind, t.amount_cents, t.hide_amount, t.note, t.image_url, t.occurred_on, t.public_at,
+      SELECT t.id, t.user_id, t.kind, t.amount_cents, t.hide_amount, t.note, t.image_url, t.image_urls, t.occurred_on, t.public_at,
              c.name AS category_name, c.icon AS category_icon,
              u.name AS author_name, u.avatar AS author_avatar, u.avatar_color AS author_avatar_color,
              (SELECT COUNT(*) FROM bk_feed_likes l WHERE l.transaction_id = t.id) AS like_count,
@@ -99,6 +100,7 @@ feedApi.get(
 
     const items = rows.map((r) => {
       const hideAmount = Boolean(Number(r.hide_amount));
+      const images = parseTxImages(r);
       return {
         id: Number(r.id),
         kind: r.kind,
@@ -106,7 +108,8 @@ feedApi.get(
         hideAmount,
         category: { id: null, name: r.category_name || '', icon: r.category_icon || '' },
         note: r.note || '',
-        imageUrl: r.image_url || null,
+        imageUrl: images[0] || null,
+        images,
         occurredOn: String(r.occurred_on).slice(0, 10),
         publicAt: r.public_at || null,
         author: {

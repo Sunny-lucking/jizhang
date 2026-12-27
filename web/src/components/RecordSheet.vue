@@ -22,6 +22,7 @@ const amountEl = ref<HTMLInputElement | null>(null);
 const fileEl = ref<HTMLInputElement | null>(null);
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGES = 9;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 const kind = ref<Kind>('expense');
@@ -30,7 +31,7 @@ const categoryId = ref<number | null>(null);
 const accountId = ref<number | null>(null);
 const occurredOn = ref(todayYmd());
 const note = ref('');
-const imageUrl = ref<string | null>(null);
+const images = ref<string[]>([]);
 const uploading = ref(false);
 const savedOk = ref(false);
 const amountError = ref('');
@@ -114,7 +115,7 @@ function resetForOpen() {
     accountId.value = tx.accountId;
     occurredOn.value = tx.occurredOn;
     note.value = tx.note;
-    imageUrl.value = tx.imageUrl || null;
+    images.value = tx.images?.length ? [...tx.images] : tx.imageUrl ? [tx.imageUrl] : [];
     isPublic.value = tx.isPublic;
     hideAmount.value = tx.isPublic && tx.hideAmount;
   } else {
@@ -122,7 +123,7 @@ function resetForOpen() {
     amountStr.value = '';
     occurredOn.value = today;
     note.value = '';
-    imageUrl.value = null;
+    images.value = [];
     isPublic.value = false;
     hideAmount.value = false;
     pickDefaultCategory('expense');
@@ -161,32 +162,53 @@ function onAmountInput(e: Event) {
 
 async function onPickImage(e: Event) {
   const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const picked = Array.from(input.files || []);
   input.value = '';
-  if (!file || uploading.value) return;
-  if (!IMAGE_TYPES.includes(file.type)) {
-    toast('仅支持 JPG、PNG、WebP、GIF 图片', 'error');
+  if (!picked.length || uploading.value) return;
+  const remain = MAX_IMAGES - images.value.length;
+  if (remain <= 0) {
+    toast(`最多上传 ${MAX_IMAGES} 张图片`, 'error');
     return;
   }
-  if (file.size > MAX_IMAGE_BYTES) {
-    toast('图片不能超过 20MB', 'error');
-    return;
+  let files = picked;
+  if (files.length > remain) {
+    toast(`最多上传 ${MAX_IMAGES} 张图片，本次只添加前 ${remain} 张`, 'error');
+    files = files.slice(0, remain);
   }
   uploading.value = true;
+  let failed = 0;
   try {
-    const prepared = await compressImage(file);
-    const r = await api.uploadImage(prepared);
-    imageUrl.value = r.url;
-  } catch (err) {
-    toast(err instanceof Error ? err.message : '图片上传失败', 'error');
+    for (const file of files) {
+      if (!IMAGE_TYPES.includes(file.type)) {
+        failed += 1;
+        toast('仅支持 JPG、PNG、WebP、GIF 图片', 'error');
+        continue;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        failed += 1;
+        toast('单张图片不能超过 20MB', 'error');
+        continue;
+      }
+      try {
+        const prepared = await compressImage(file);
+        const r = await api.uploadImage(prepared);
+        if (images.value.length < MAX_IMAGES && !images.value.includes(r.url)) images.value.push(r.url);
+      } catch (err) {
+        failed += 1;
+        toast(err instanceof Error ? err.message : '图片上传失败', 'error');
+      }
+    }
+    if (files.length > 1 && failed < files.length) {
+      toast(`已添加 ${files.length - failed} 张图片`, 'success');
+    }
   } finally {
     uploading.value = false;
   }
 }
 
-function removeImage() {
+function removeImageAt(index: number) {
   if (uploading.value) return;
-  imageUrl.value = null;
+  images.value.splice(index, 1);
 }
 
 function close() {
@@ -225,7 +247,7 @@ async function save() {
     accountId: accountId.value,
     occurredOn: occurredOn.value,
     note: note.value.trim(),
-    imageUrl: imageUrl.value,
+    images: images.value.slice(),
     isPublic: isPublic.value,
     hideAmount: isPublic.value ? hideAmount.value : false,
   };
@@ -286,7 +308,7 @@ async function remove() {
               accountId: tx.accountId,
               occurredOn: tx.occurredOn,
               note: tx.note,
-              imageUrl: tx.imageUrl,
+              images: tx.images?.length ? tx.images : tx.imageUrl ? [tx.imageUrl] : [],
               isPublic: restorePublic,
               hideAmount: restorePublic && tx.hideAmount,
             });
@@ -425,33 +447,51 @@ async function remove() {
               ></textarea>
             </div>
 
-            <!-- 图片 -->
+            <!-- 图片（最多 9 张） -->
             <div class="form-sec">
-              <div class="form-label">图片 <span class="muted tiny" style="font-weight: 400">可选 · 最大 20MB</span></div>
+              <div class="form-label">
+                图片
+                <span class="muted tiny" style="font-weight: 400">可选 · 最多 {{ MAX_IMAGES }} 张 · 单张最大 20MB · {{ images.length }}/{{ MAX_IMAGES }}</span>
+              </div>
               <input
                 ref="fileEl"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
                 class="img-file"
                 aria-label="选择图片"
                 @change="onPickImage"
               />
-              <div v-if="imageUrl" class="img-preview-wrap">
-                <button type="button" class="img-preview-btn" title="查看大图" @click="imageUrl && openImageViewer(imageUrl)">
-                  <CuteImage :src="thumbUrl(imageUrl, 320)" class="img-preview" alt="记账图片预览" loading="eager" size="lg" />
-                </button>
-                <div class="img-actions">
-                  <button type="button" class="pill" :disabled="uploading" @click="fileEl?.click()">
-                    {{ uploading ? '上传中…' : '更换' }}
+              <div class="img-grid">
+                <div v-for="(u, i) in images" :key="u" class="img-cell">
+                  <button type="button" class="img-preview-btn" title="查看大图" @click="openImageViewer(images, i)">
+                    <CuteImage :src="thumbUrl(u, 320)" class="img-preview" alt="记账图片预览" loading="eager" size="lg" />
                   </button>
-                  <button type="button" class="pill danger-pill" :disabled="uploading" @click="removeImage">移除</button>
+                  <button
+                    type="button"
+                    class="img-remove"
+                    aria-label="移除图片"
+                    :disabled="uploading"
+                    @click="removeImageAt(i)"
+                  >
+                    ✕
+                  </button>
                 </div>
+                <button
+                  v-if="images.length < MAX_IMAGES"
+                  type="button"
+                  class="img-add"
+                  :disabled="uploading"
+                  @click="fileEl?.click()"
+                >
+                  <span v-if="uploading" class="spinner sm"></span>
+                  <template v-else>
+                    <span class="img-add-plus" aria-hidden="true">＋</span>
+                    <span class="img-add-text">添加图片</span>
+                  </template>
+                </button>
               </div>
-              <button v-else type="button" class="img-pick" :disabled="uploading" @click="fileEl?.click()">
-                <span v-if="uploading" class="spinner sm"></span>
-                <span v-else aria-hidden="true">🖼️</span>
-                <span>{{ uploading ? '上传中…' : '添加图片' }}</span>
-              </button>
+              <div v-if="uploading" class="muted tiny" style="margin-top: 6px">图片上传中，请稍候…</div>
             </div>
 
             <!-- 公开设置 -->
@@ -798,41 +838,25 @@ async function remove() {
   opacity: 0;
   pointer-events: none;
 }
-.img-pick {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 68px;
-  border-radius: 14px;
-  border: 1.5px dashed var(--line-2);
-  background: var(--bg-2);
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+.img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+  max-width: 328px;
 }
-.img-pick:hover:not(:disabled) {
-  border-color: var(--brand);
-  color: var(--brand-dark);
-  background: var(--brand-soft);
-}
-.img-pick:disabled {
-  opacity: 0.7;
-  cursor: default;
-}
-.img-preview-wrap {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
+.img-cell {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
 }
 .img-preview-btn {
   padding: 0;
   border: none;
   background: none;
   cursor: zoom-in;
-  flex: none;
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 12px;
   transition: transform 0.14s ease;
 }
@@ -840,21 +864,74 @@ async function remove() {
   transform: scale(0.96);
 }
 .img-preview {
-  width: 108px;
-  height: 108px;
+  width: 100%;
+  height: 100%;
   border-radius: 12px;
   object-fit: cover;
   border: 1px solid var(--line);
   background: var(--bg-3);
   display: block;
 }
-.img-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+.img-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(27, 27, 31, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: background 0.12s ease, transform 0.12s ease;
 }
-.danger-pill {
-  color: var(--danger);
+.img-remove:hover:not(:disabled) {
+  background: var(--danger);
+}
+.img-remove:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.img-remove:disabled {
+  opacity: 0.5;
+}
+.img-add {
+  aspect-ratio: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-2);
+  background: var(--bg-2);
+  color: var(--ink-2);
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.img-add:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+}
+.img-add:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.img-add-plus {
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 500;
+}
+.img-add-text {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .form-sec {
   margin-top: 14px;

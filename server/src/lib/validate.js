@@ -36,6 +36,22 @@ export function optionalImageUrl(v) {
   return s;
 }
 
+/** 单条记录最多 9 张图片 */
+export const MAX_TX_IMAGES = 9;
+
+/** 记账图片列表：每项都必须是本站上传地址，自动去重，最多 9 张 */
+export function optionalImageUrls(v) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) fail(400, '图片列表格式不合法', 'INVALID_IMAGE');
+  if (v.length > MAX_TX_IMAGES) fail(400, `最多上传 ${MAX_TX_IMAGES} 张图片`, 'TOO_MANY_IMAGES');
+  const out = [];
+  for (const item of v) {
+    const u = optionalImageUrl(item);
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out;
+}
+
 /** 初始余额可为负、可为 0，上限 ±9,999,999.99 */
 export function requireSignedCents(v, label = '金额') {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;

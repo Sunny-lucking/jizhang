@@ -89,6 +89,7 @@ const SCHEMA = [
     occurred_on DATE NOT NULL,
     note VARCHAR(200) NOT NULL DEFAULT '',
     image_url VARCHAR(255) NOT NULL DEFAULT '',
+    image_urls TEXT NULL,
     is_public TINYINT(1) NOT NULL DEFAULT 0,
     hide_amount TINYINT(1) NOT NULL DEFAULT 0,
     public_at DATETIME NULL,
@@ -159,4 +160,6 @@ export async function ensureSchema() {
   }
   // 兼容已存在的旧表：补充后加的列
   await ensureColumn('bk_transactions', 'image_url', "image_url VARCHAR(255) NOT NULL DEFAULT '' AFTER note");
+  // 多图（最多 9 张）存 JSON 数组；image_url 继续保留第一张，兼容旧接口
+  await ensureColumn('bk_transactions', 'image_urls', 'image_urls TEXT NULL AFTER image_url');
 }

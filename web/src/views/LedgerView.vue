@@ -256,6 +256,10 @@ function openAdd() {
   record.openNew();
 }
 
+function txImages(tx: Transaction): string[] {
+  return tx.images?.length ? tx.images : tx.imageUrl ? [tx.imageUrl] : [];
+}
+
 function openEdit(tx: Transaction) {
   if (!auth.user) {
     auth.openLogin();
@@ -314,7 +318,7 @@ async function removeTx(tx: Transaction) {
               accountId: tx.accountId,
               occurredOn: tx.occurredOn,
               note: tx.note,
-              imageUrl: tx.imageUrl,
+              images: txImages(tx),
               isPublic: restorePublic,
               hideAmount: restorePublic && tx.hideAmount,
             });
@@ -524,8 +528,15 @@ onBeforeUnmount(() => window.clearTimeout(qTimer));
               </div>
               <div class="tx-sub muted tiny ell">{{ tx.note || tx.account.name }}</div>
             </div>
-            <button v-if="tx.imageUrl" type="button" class="tx-thumb-btn" aria-label="查看大图" @click.stop="openImageViewer(tx.imageUrl)">
-              <CuteImage :src="thumbUrl(tx.imageUrl, 160)" class="tx-thumb" alt="" loading="lazy" size="sm" />
+            <button
+              v-if="txImages(tx).length"
+              type="button"
+              class="tx-thumb-btn"
+              :aria-label="`查看大图（共 ${txImages(tx).length} 张）`"
+              @click.stop="openImageViewer(txImages(tx), 0)"
+            >
+              <CuteImage :src="thumbUrl(txImages(tx)[0], 160)" class="tx-thumb" alt="" loading="lazy" size="sm" />
+              <span v-if="txImages(tx).length > 1" class="tx-thumb-count">{{ txImages(tx).length }}图</span>
             </button>
             <span class="tx-amt num" :class="{ income: tx.kind === 'income' }">{{ formatTxAmount(tx.kind, tx.amountCents) }}</span>
             <button type="button" class="btn-icon tx-more" aria-label="更多操作" @click.stop="actionTx = tx">···</button>
@@ -732,6 +743,7 @@ onBeforeUnmount(() => window.clearTimeout(qTimer));
   color: var(--income);
 }
 .tx-thumb-btn {
+  position: relative;
   padding: 0;
   border: none;
   background: none;
@@ -742,6 +754,22 @@ onBeforeUnmount(() => window.clearTimeout(qTimer));
 }
 .tx-thumb-btn:active {
   transform: scale(0.94);
+}
+.tx-thumb-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 4px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 999px;
+  background: rgba(27, 27, 31, 0.78);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px #fff;
 }
 .tx-thumb {
   width: 38px;

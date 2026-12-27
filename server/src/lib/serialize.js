@@ -23,7 +23,23 @@ export function categoryView(r) {
   };
 }
 
+/** 解析一条记录的图片列表：优先 image_urls（JSON 数组），旧数据回退到单个 image_url */
+export function parseTxImages(row) {
+  let list = [];
+  if (row.image_urls) {
+    try {
+      const parsed = typeof row.image_urls === 'string' ? JSON.parse(row.image_urls) : row.image_urls;
+      if (Array.isArray(parsed)) list = parsed.filter((u) => typeof u === 'string' && u);
+    } catch {
+      /* 损坏的 JSON 当作没有，回退旧字段 */
+    }
+  }
+  if (!list.length && row.image_url) list = [row.image_url];
+  return list.slice(0, 9);
+}
+
 export function txView(r) {
+  const images = parseTxImages(r);
   return {
     id: Number(r.id),
     kind: r.kind,
@@ -32,7 +48,8 @@ export function txView(r) {
     accountId: Number(r.account_id),
     occurredOn: String(r.occurred_on).slice(0, 10),
     note: r.note || '',
-    imageUrl: r.image_url || null,
+    imageUrl: images[0] || null,
+    images,
     isPublic: Boolean(Number(r.is_public)),
     hideAmount: Boolean(Number(r.hide_amount)),
     adminHidden: Boolean(Number(r.admin_hidden)),

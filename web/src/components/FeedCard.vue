@@ -29,6 +29,11 @@ const timeText = computed(() => relativeTime(props.item.publicAt));
 const today = todayYmd();
 const occurredIsToday = computed(() => props.item.occurredOn === today);
 const hideAmount = computed(() => props.item.hideAmount || props.item.amountCents === null);
+// 最多 9 张图；旧数据只有 imageUrl 时也兼容成单图列表
+const images = computed<string[]>(() => {
+  const list = props.item.images?.length ? props.item.images : props.item.imageUrl ? [props.item.imageUrl] : [];
+  return list.slice(0, 9);
+});
 const likeBusy = ref(false);
 const reactBusy = ref<ReactionCode | null>(null);
 const menuOpen = ref(false);
@@ -142,9 +147,18 @@ function onCancelPublic() {
           </span>
         </div>
         <p v-if="item.note" class="feed-note">{{ item.note }}</p>
-        <button v-if="item.imageUrl" type="button" class="feed-img-link" title="查看大图" @click="openImageViewer(item.imageUrl)">
-          <CuteImage :src="thumbUrl(item.imageUrl, 320)" class="feed-img" alt="记账图片" loading="lazy" size="md" />
-        </button>
+        <div v-if="images.length" class="feed-imgs" :class="{ 'feed-imgs--single': images.length === 1 }">
+          <button
+            v-for="(u, i) in images"
+            :key="u"
+            type="button"
+            class="feed-img-link"
+            :title="`查看大图（${i + 1}/${images.length}）`"
+            @click="openImageViewer(images, i)"
+          >
+            <CuteImage :src="thumbUrl(u, 320)" class="feed-img" alt="记账图片" loading="lazy" size="md" />
+          </button>
+        </div>
         <div v-if="!occurredIsToday" class="muted tiny" style="margin-top: 2px">记账日期 {{ shortDate(item.occurredOn) }}</div>
       </div>
     </div>
@@ -246,10 +260,22 @@ function onCancelPublic() {
 .amount.income {
   color: var(--income);
 }
-.feed-img-link {
-  display: inline-block;
-  padding: 0;
+.feed-imgs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   margin-top: 8px;
+  max-width: 288px;
+}
+.feed-imgs--single {
+  grid-template-columns: 88px;
+  max-width: 88px;
+}
+.feed-img-link {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
   border: none;
   background: none;
   border-radius: 12px;
@@ -261,8 +287,8 @@ function onCancelPublic() {
 }
 .feed-img {
   display: block;
-  width: 88px;
-  height: 88px;
+  width: 100%;
+  height: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--bg-3);

@@ -46,7 +46,10 @@ export interface Transaction {
   accountId: number;
   occurredOn: string;
   note: string;
+  /** 第一张图片（兼容旧字段） */
   imageUrl: string | null;
+  /** 图片列表，最多 9 张 */
+  images: string[];
   isPublic: boolean;
   hideAmount: boolean;
   adminHidden: boolean;
@@ -112,6 +115,7 @@ export interface FeedItem {
   category: { id: number | null; name: string; icon: string };
   note: string;
   imageUrl: string | null;
+  images: string[];
   occurredOn: string;
   publicAt: string | null;
   author: FeedAuthor;
@@ -193,6 +197,9 @@ export interface TxPayload {
   accountId: number;
   occurredOn: string;
   note: string;
+  /** 图片列表（最多 9 张） */
+  images?: string[];
+  /** 旧字段，仅兼容旧版服务端 */
   imageUrl?: string | null;
   isPublic: boolean;
   hideAmount: boolean;

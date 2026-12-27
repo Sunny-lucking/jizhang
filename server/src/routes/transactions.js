@@ -7,6 +7,7 @@ import {
   KINDS,
   MIN_DATE,
   optionalImageUrl,
+  optionalImageUrls,
   optionalNote,
   parseOptionalId,
   requireAmountCents,
@@ -199,22 +200,25 @@ transactionsApi.post(
     if (!Number.isInteger(accountId) || accountId < 1) fail(400, '请选择账户', 'INVALID_ACCOUNT');
     const occurredOn = assertOccurredOn(requireDate(b.occurredOn, '记账日期'));
     const note = optionalNote(b.note);
-    const imageUrl = optionalImageUrl(b.imageUrl);
+    // 优先 images 数组（最多 9 张）；旧客户端只传 imageUrl 时按单图兼容
+    const images = optionalImageUrls(b.images !== undefined ? b.images : b.imageUrl !== undefined ? [b.imageUrl] : []);
+    const imageUrl = images[0] || '';
+    const imageUrls = images.length ? JSON.stringify(images) : null;
     const isPublic = b.isPublic === true || b.isPublic === 1 || b.isPublic === 'true' || b.isPublic === '1';
     // 不公开时隐藏金额无意义，强制归零
     const hideAmount = isPublic && (b.hideAmount === true || b.hideAmount === 1 || b.hideAmount === 'true' || b.hideAmount === '1');
 
     await assertCategory(userId, categoryId, kind);
     await assertAccount(userId, accountId);
-    if (imageUrl) cancelUploadRemoval(imageUrl);
+    for (const u of images) cancelUploadRemoval(u);
 
     const now = beijingNow();
     const publicAt = isPublic ? now : null;
     const r = await query(
       `INSERT INTO bk_transactions
-        (user_id, kind, amount_cents, category_id, account_id, occurred_on, note, image_url, is_public, hide_amount, public_at, admin_hidden, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-      [userId, kind, amountCents, categoryId, accountId, occurredOn, note, imageUrl || '', isPublic ? 1 : 0, hideAmount ? 1 : 0, publicAt, now, now],
+        (user_id, kind, amount_cents, category_id, account_id, occurred_on, note, image_url, image_urls, is_public, hide_amount, public_at, admin_hidden, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      [userId, kind, amountCents, categoryId, accountId, occurredOn, note, imageUrl, imageUrls, isPublic ? 1 : 0, hideAmount ? 1 : 0, publicAt, now, now],
     );
     res.status(201).json({ transaction: await loadTx(userId, Number(r.insertId)) });
   }),
@@ -242,14 +246,19 @@ transactionsApi.put(
     if (!Number.isInteger(accountId) || accountId < 1) fail(400, '请选择账户', 'INVALID_ACCOUNT');
     const occurredOn = b.occurredOn !== undefined ? assertOccurredOn(requireDate(b.occurredOn, '记账日期')) : existing.occurredOn;
     const note = b.note !== undefined ? optionalNote(b.note) : existing.note;
-    const imageUrl = b.imageUrl !== undefined ? optionalImageUrl(b.imageUrl) : existing.imageUrl;
+    // 图片：images 数组优先；旧客户端只传 imageUrl 时按单图处理
+    let images = existing.images;
+    if (b.images !== undefined) images = optionalImageUrls(b.images);
+    else if (b.imageUrl !== undefined) images = b.imageUrl ? [optionalImageUrl(b.imageUrl)].filter(Boolean) : [];
+    const imageUrl = images[0] || '';
+    const imageUrls = images.length ? JSON.stringify(images) : null;
 
     let isPublic = b.isPublic !== undefined ? b.isPublic === true || b.isPublic === 1 || b.isPublic === 'true' || b.isPublic === '1' : existing.isPublic;
     let hideAmount = b.hideAmount !== undefined ? b.hideAmount === true || b.hideAmount === 1 || b.hideAmount === 'true' || b.hideAmount === '1' : existing.hideAmount;
 
     await assertCategory(userId, categoryId, kind, existing);
     await assertAccount(userId, accountId, existing);
-    if (imageUrl) cancelUploadRemoval(imageUrl);
+    for (const u of images) cancelUploadRemoval(u);
 
     const now = beijingNow();
     let publicAt = existing.publicAt;
@@ -269,7 +278,7 @@ transactionsApi.put(
 
     await query(
       `UPDATE bk_transactions
-          SET kind = ?, amount_cents = ?, category_id = ?, account_id = ?, occurred_on = ?, note = ?, image_url = ?,
+          SET kind = ?, amount_cents = ?, category_id = ?, account_id = ?, occurred_on = ?, note = ?, image_url = ?, image_urls = ?,
               is_public = ?, hide_amount = ?, public_at = ?, admin_hidden = ?, updated_at = ?
         WHERE id = ? AND user_id = ?`,
       [
@@ -279,7 +288,8 @@ transactionsApi.put(
         accountId,
         occurredOn,
         note,
-        imageUrl || '',
+        imageUrl,
+        imageUrls,
         isPublic ? 1 : 0,
         hideAmount ? 1 : 0,
         publicAt,
@@ -289,7 +299,10 @@ transactionsApi.put(
         userId,
       ],
     );
-    if (existing.imageUrl && existing.imageUrl !== imageUrl) scheduleUploadRemoval(existing.imageUrl);
+    // 被移除的旧图延迟清理（保留撤销窗口）
+    for (const u of existing.images) {
+      if (!images.includes(u)) scheduleUploadRemoval(u);
+    }
     res.json({ transaction: await loadTx(userId, id) });
   }),
 );
@@ -309,7 +322,7 @@ transactionsApi.delete(
       await conn.query('DELETE FROM bk_feed_reports WHERE transaction_id = ?', [id]);
       await conn.query('DELETE FROM bk_transactions WHERE id = ? AND user_id = ?', [id, userId]);
     });
-    if (existing.imageUrl) scheduleUploadRemoval(existing.imageUrl);
+    for (const u of existing.images) scheduleUploadRemoval(u);
     res.json({ ok: true });
   }),
 );
