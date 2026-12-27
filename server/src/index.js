@@ -16,9 +16,11 @@ import { budgetsApi } from './routes/budgets.js';
 import { statsApi } from './routes/stats.js';
 import { adminApi } from './routes/admin.js';
 import { uploadsApi } from './routes/uploads.js';
-import { ensureThumb, isUploadName, parseThumbWidth, pruneThumbCache } from './lib/thumbs.js';
+import { ensureThumb, isUploadName, parseThumbWidth, pruneThumbCache, warmThumbs } from './lib/thumbs.js';
 
 void pruneThumbCache().catch(() => {});
+// 历史图片也生成缩略图：启动后在后台补齐，首屏/首次查看无需等待生成
+void warmThumbs().catch((err) => console.error('[thumb] 预热异常：', err?.message));
 
 // 启动时确保 bk_* 表存在（只建自己的表，不动主站表结构）
 await ensureSchema().catch((err) => {

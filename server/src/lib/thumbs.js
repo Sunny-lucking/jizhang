@@ -65,6 +65,42 @@ export async function ensureThumb(name, width) {
   return dest;
 }
 
+/** 需要为历史图片预先补齐的档位（列表小图 160/320、大图预览 640/1280） */
+const WARM_WIDTHS = [160, 320, 640, 1280];
+
+/**
+ * 启动后台预热：扫描上传目录里已存在的历史图片，逐个补齐缩略图缓存（已存在则跳过）。
+ * 串行执行、单个失败不影响其余，避免占用过多 CPU。
+ */
+export async function warmThumbs() {
+  let names;
+  try {
+    names = await fsp.readdir(CONFIG.uploads.dir);
+  } catch {
+    return { total: 0, generated: 0 };
+  }
+  const files = names.filter((n) => isUploadName(n) && path.extname(n).toLowerCase() !== '.gif');
+  let generated = 0;
+  for (const name of files) {
+    for (const w of WARM_WIDTHS) {
+      const dest = thumbPath(name, w);
+      try {
+        await fsp.access(dest);
+        continue;
+      } catch {
+        /* 缺失，下面生成 */
+      }
+      try {
+        if (await ensureThumb(name, w)) generated += 1;
+      } catch (err) {
+        console.error('[thumb] 预热失败：', name, w, err?.message);
+      }
+    }
+  }
+  if (generated) console.log(`[thumb] 历史图片缩略图补齐完成：${generated} 张（共 ${files.length} 张原图）`);
+  return { total: files.length, generated };
+}
+
 /** 启动时清理过期的缩略图缓存（原图已删或超过 90 天未访问的） */
 export async function pruneThumbCache() {
   const dir = thumbDir();
