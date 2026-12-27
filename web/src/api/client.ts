@@ -72,8 +72,9 @@ export const api = {
   // 启动数据
   bootstrap: () => request<BootstrapResponse>('/bootstrap', { silent401: true }),
 
-  // 广场（游客可读）
-  feed: (cursor?: string | null, limit = 20) => request<FeedResponse>(`/feed${qs({ cursor, limit })}`),
+  // 广场：scope=mine 只看自己的公开动态（需登录），scope=all 看所有人
+  feed: (cursor?: string | null, limit = 20, scope: 'mine' | 'all' = 'all') =>
+    request<FeedResponse>(`/feed${qs({ cursor, limit, scope })}`, { silent401: true }),
   like: (id: number, on: boolean) => request<{ likeCount: number; likedByMe: boolean }>(`/feed/${id}/like`, { method: 'POST', body: { on } }),
   react: (id: number, code: ReactionCode | null) =>
     request<{ reactions: ReactionItem[] }>(`/feed/${id}/reaction`, { method: 'POST', body: { code } }),

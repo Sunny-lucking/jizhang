@@ -20,6 +20,8 @@ const meta = useMetaStore();
 const record = useRecordStore();
 const masc = useMascotStore();
 
+// 首页列表默认只看自己的公开动态，可切换到「所有人」
+const scope = ref<'mine' | 'all'>('mine');
 const items = ref<FeedItem[]>([]);
 const nextCursor = ref<string | null>(null);
 const todayCount = ref(0);
@@ -59,8 +61,20 @@ async function load(reset = false) {
     if (items.value.length) refreshing.value = true;
     else loading.value = true;
   }
+  // 游客看「只看自己」时没有可展示的数据，直接清空等登录
+  if (scope.value === 'mine' && !auth.user) {
+    items.value = [];
+    nextCursor.value = null;
+    todayCount.value = 0;
+    hasNew.value = false;
+    error.value = '';
+    loading.value = false;
+    refreshing.value = false;
+    loadingMore.value = false;
+    return;
+  }
   try {
-    const r = await api.feed(reset ? null : nextCursor.value, 20);
+    const r = await api.feed(reset ? null : nextCursor.value, 20, scope.value);
     if (seq !== reqSeq) return;
     items.value = reset ? r.items : [...items.value, ...r.items];
     nextCursor.value = r.nextCursor;
@@ -83,6 +97,19 @@ async function load(reset = false) {
 
 async function refreshFeed(): Promise<void> {
   await load(true);
+}
+
+function setScope(next: 'mine' | 'all'): void {
+  if (scope.value === next) return;
+  scope.value = next;
+  items.value = [];
+  nextCursor.value = null;
+  todayCount.value = 0;
+  error.value = '';
+  hasNew.value = false;
+  pull.value = 0;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  void load(true);
 }
 
 async function refreshWithNew(): Promise<void> {
@@ -191,11 +218,12 @@ watch(
 
 // 轻量检查是否有更新动态：只提示「有新动态」，不替换当前已缓存列表
 async function checkNew(): Promise<void> {
+  if (scope.value === 'mine' && !auth.user) return;
   if (document.hidden || loading.value || refreshing.value || pullRefreshing.value || !items.value.length) return;
   if (Date.now() - lastCheckAt < 25000) return;
   lastCheckAt = Date.now();
   try {
-    const r = await api.feed(null, 1);
+    const r = await api.feed(null, 1, scope.value);
     const first = r.items[0];
     if (first && first.id > (items.value[0]?.id ?? 0) && !items.value.some((x) => x.id === first.id)) {
       hasNew.value = true;
@@ -289,23 +317,52 @@ onBeforeUnmount(() => {
       <div class="feed-main">
         <div class="feed-head">
           <div>
-            <h1 class="page-title">大家的记账动态</h1>
-            <p class="page-sub">看看大家最近记了什么 · 只按公开时间排序，没有排名</p>
+            <h1 class="page-title">{{ scope === 'mine' ? '我的记账动态' : '大家的记账动态' }}</h1>
+            <p class="page-sub">{{ scope === 'mine' ? '只显示我公开到广场的记录' : '看看大家最近记了什么 · 只按公开时间排序，没有排名' }}</p>
           </div>
+        </div>
+
+        <!-- 范围切换：默认只看自己，可切换到所有人 -->
+        <div class="scope-bar">
+          <div class="scope-tabs" role="tablist" aria-label="记账列表显示范围">
+            <button
+              type="button"
+              role="tab"
+              class="scope-tab"
+              :class="{ on: scope === 'mine' }"
+              :aria-selected="scope === 'mine'"
+              @click="setScope('mine')"
+            >
+              只看自己
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="scope-tab"
+              :class="{ on: scope === 'all' }"
+              :aria-selected="scope === 'all'"
+              @click="setScope('all')"
+            >
+              所有人
+            </button>
+          </div>
+          <span class="scope-hint muted tiny">{{ scope === 'mine' ? '我公开到广场的记录' : '大家公开到广场的记录' }}</span>
         </div>
 
         <!-- 首页小伙伴：可切换 8 个卡通形象，记账成功 / 超预算时联动反应 -->
         <MascotWidget />
 
         <!-- 游客提示条 -->
-        <div v-if="!auth.user && !noticeClosed" class="notice">
+        <div v-if="!auth.user && !noticeClosed && scope === 'all'" class="notice">
           <span class="notice-ico" aria-hidden="true">👋</span>
           <span class="grow">登录后可以点赞、回应，也能记下自己的每一笔</span>
           <button type="button" class="btn btn-soft btn-sm" @click="auth.openLogin()">登录</button>
           <button type="button" class="btn-icon notice-close" aria-label="关闭提示" @click="closeNotice">✕</button>
         </div>
 
-        <div v-if="todayCount > 0 && !loading" class="today-hint">今天已有 {{ todayCount }} 笔公开记录 · 按公开时间倒序</div>
+        <div v-if="todayCount > 0 && !loading" class="today-hint">
+          {{ scope === 'mine' ? `今天我已公开 ${todayCount} 笔` : `今天已有 ${todayCount} 笔公开记录` }} · 按公开时间倒序
+        </div>
 
         <!-- 首次加载骨架 -->
         <template v-if="loading">
@@ -330,7 +387,29 @@ onBeforeUnmount(() => {
           <button type="button" class="btn btn-primary" @click="load(true)">重试</button>
         </div>
 
-        <!-- 空态 -->
+        <!-- 空态：游客看「只看自己」 -->
+        <div v-else-if="scope === 'mine' && !auth.user" class="card empty">
+          <div class="empty-emoji" aria-hidden="true">🔐</div>
+          <h3>登录后查看自己的记账动态</h3>
+          <p>登录后，这里默认只显示你公开到广场的记录；也可以先看看所有人的动态。</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" @click="auth.openLogin()">登录 / 注册</button>
+            <button type="button" class="btn btn-soft" @click="setScope('all')">先看看所有人</button>
+          </div>
+        </div>
+
+        <!-- 空态：自己的公开动态为空 -->
+        <div v-else-if="scope === 'mine' && !items.length" class="card empty">
+          <div class="empty-emoji" aria-hidden="true">📝</div>
+          <h3>你还没有公开的记账动态</h3>
+          <p>记一笔时打开「公开到广场」，你的记录就会出现在这里。</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" @click="record.openNew()">记一笔</button>
+            <button type="button" class="btn btn-soft" @click="setScope('all')">看看所有人</button>
+          </div>
+        </div>
+
+        <!-- 空态：所有人 -->
         <div v-else-if="!items.length" class="card empty">
           <div class="empty-emoji" aria-hidden="true">🌱</div>
           <h3>广场还很安静</h3>
@@ -362,10 +441,16 @@ onBeforeUnmount(() => {
 
       <aside class="feed-rail">
         <div class="card rail-card">
-          <div class="rail-t">今日广场</div>
+          <div class="rail-t">{{ scope === 'mine' ? '今日我的公开' : '今日广场' }}</div>
           <div class="rail-num num">{{ todayCount }} <span class="rail-unit">笔</span></div>
-          <div class="rail-sub">今天已有 {{ todayCount }} 笔公开记录；不显示名次，也不比较金额。</div>
-          <div v-if="latestText" class="rail-sub">最近一条：{{ latestText }}</div>
+          <div class="rail-sub">
+            {{
+              scope === 'mine'
+                ? `今天我公开了 ${todayCount} 笔；这个范围只显示你自己的记录。`
+                : `今天已有 ${todayCount} 笔公开记录；不显示名次，也不比较金额。`
+            }}
+          </div>
+          <div v-if="latestText" class="rail-sub">{{ scope === 'mine' ? '我最近公开' : '最近一条' }}：{{ latestText }}</div>
         </div>
         <div class="card rail-card">
           <div class="rail-t">记账小贴士</div>
@@ -439,6 +524,64 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 14px 0 4px;
   min-height: 28px;
+}
+.scope-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.scope-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.scope-tab {
+  height: 32px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.scope-tab:hover:not(.on) {
+  color: var(--ink-2);
+}
+.scope-tab.on {
+  background: #fff;
+  color: var(--brand-dark);
+  box-shadow: var(--shadow-1);
+}
+.scope-tab:active {
+  transform: scale(0.97);
+}
+.scope-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .scope-hint {
+    display: none;
+  }
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 .pull-indicator {
   position: fixed;

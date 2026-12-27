@@ -64,8 +64,9 @@ async function reactionsByTx(txIds, viewerId) {
 /* ------------------------------ 广场时间流 ------------------------------ */
 
 /**
- * GET /feed：全站公开动态，只按公开时间倒序（public_at DESC, id DESC），游标分页
- * 返回 { items, nextCursor, todayCount }；todayCount 为全站当日公开记录总数（中性聚合，无用户维度）
+ * GET /feed：公开动态，只按公开时间倒序（public_at DESC, id DESC），游标分页
+ * scope=all（默认，兼容旧客户端）看所有人；scope=mine 只看自己的公开动态（需登录）
+ * 返回 { items, nextCursor, todayCount }；todayCount 为当前范围下当日公开记录数
  */
 feedApi.get(
   '/feed',
@@ -73,8 +74,17 @@ feedApi.get(
     const limit = Math.max(1, Math.min(50, Math.round(Number(req.query.limit || 20)) || 20));
     const cursor = parseMsCursor(req.query.cursor);
     const viewer = req.user?.id || '';
+    const scope = req.query.scope === 'mine' ? 'mine' : 'all';
+    if (scope === 'mine' && !viewer) throw new HttpError(401, '请先登录', 'UNAUTHORIZED');
 
-    const params = [viewer];
+    const where = ['t.is_public = 1', 't.admin_hidden = 0'];
+    const whereParams = [];
+    if (scope === 'mine') {
+      where.push('t.user_id = ?');
+      whereParams.push(viewer);
+    }
+
+    const params = [viewer, ...whereParams];
     let sql = `
       SELECT t.id, t.user_id, t.kind, t.amount_cents, t.hide_amount, t.note, t.image_url, t.image_urls, t.occurred_on, t.public_at,
              c.name AS category_name, c.icon AS category_icon,
@@ -84,7 +94,7 @@ feedApi.get(
         FROM bk_transactions t
         JOIN bk_categories c ON c.id = t.category_id
         JOIN users u ON u.id = t.user_id
-       WHERE t.is_public = 1 AND t.admin_hidden = 0`;
+       WHERE ${where.join(' AND ')}`;
     if (cursor) {
       sql += ' AND (t.public_at < ? OR (t.public_at = ? AND t.id < ?))';
       params.push(cursor.datetime, cursor.datetime, cursor.id);
@@ -129,12 +139,15 @@ feedApi.get(
     const nextCursor = rows.length === limit && last ? `${cursorMs(last.publicAt)}_${last.id}` : null;
 
     const { start, end } = todayRange();
-    const [cnt] = await query(
-      'SELECT COUNT(*) AS n FROM bk_transactions WHERE is_public = 1 AND admin_hidden = 0 AND public_at >= ? AND public_at < ?',
-      [start, end],
-    );
+    const countWhere = ['is_public = 1', 'admin_hidden = 0', 'public_at >= ?', 'public_at < ?'];
+    const countParams = [start, end];
+    if (scope === 'mine') {
+      countWhere.push('user_id = ?');
+      countParams.push(viewer);
+    }
+    const [cnt] = await query(`SELECT COUNT(*) AS n FROM bk_transactions WHERE ${countWhere.join(' AND ')}`, countParams);
 
-    res.json({ items, nextCursor, todayCount: Number(cnt?.n || 0) });
+    res.json({ items, nextCursor, todayCount: Number(cnt?.n || 0), scope });
   }),
 );
 
