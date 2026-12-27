@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { AppHeader, LoginSheet, useAuthStore, useMessagesStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
+import { AppHeader, LoginSheet, MessageDialog, useAuthStore, useMessagesStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
 import HeaderActions from '@/components/HeaderActions.vue';
 import MobileTabBar from '@/components/MobileTabBar.vue';
 import RecordSheet from '@/components/RecordSheet.vue';
@@ -135,6 +135,7 @@ function openAdd() {
 
     <MobileTabBar @add="openAdd" />
     <LoginSheet />
+    <MessageDialog app-name="小账本" />
     <RecordSheet />
     <ToastStack />
     <ConfirmDialog />

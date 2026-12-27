@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { useChatDialogStore } from '@peigexing/auth-kit/vue';
 import { api } from '@/api/client';
 import { toast } from '@/stores/toast';
 import { openImageViewer } from '@/stores/viewer';
@@ -34,6 +35,7 @@ const images = computed<string[]>(() => {
   const list = props.item.images?.length ? props.item.images : props.item.imageUrl ? [props.item.imageUrl] : [];
   return list.slice(0, 9);
 });
+const chat = useChatDialogStore();
 const likeBusy = ref(false);
 const reactBusy = ref<ReactionCode | null>(null);
 const menuOpen = ref(false);
@@ -118,7 +120,17 @@ function onCancelPublic() {
 <template>
   <article class="card feed-card" :class="{ mine: item.isMine, 'just-added': uiState.recentTxId === item.id }">
     <div class="row" style="gap: 10px">
-      <UserAvatar :name="item.author.name" :color="item.author.avatarColor" :src="item.author.avatar" :size="38" />
+      <button
+        v-if="!item.isMine"
+        type="button"
+        class="avatar-btn"
+        title="和 TA 聊聊"
+        :aria-label="`和 ${item.author.name} 聊天`"
+        @click="chat.openChat(item.author)"
+      >
+        <UserAvatar :name="item.author.name" :color="item.author.avatarColor" :src="item.author.avatar" :size="38" />
+      </button>
+      <UserAvatar v-else :name="item.author.name" :color="item.author.avatarColor" :src="item.author.avatar" :size="38" />
       <div class="grow" style="min-width: 0">
         <div class="row" style="gap: 6px">
           <span class="author ell">{{ item.author.name }}</span>
@@ -215,6 +227,23 @@ function onCancelPublic() {
 .author {
   font-weight: 700;
   font-size: 14.5px;
+}
+/* 头像可点：弹出聊天对话框 */
+.avatar-btn {
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.avatar-btn:hover {
+  transform: scale(1.06);
+}
+.avatar-btn:active {
+  transform: scale(0.94);
 }
 .menu-wrap {
   position: relative;
