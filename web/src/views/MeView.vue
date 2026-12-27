@@ -57,7 +57,7 @@ async function logout() {
         <div class="grow" style="min-width: 0">
           <div class="user-name ell">{{ auth.user.name }}</div>
           <div class="muted tiny ell">{{ auth.user.email }}</div>
-          <div class="muted tiny" style="margin-top: 2px">账号资料由培歌行统一管理</div>
+          <div class="muted tiny" style="margin-top: 2px">培歌行统一账号</div>
         </div>
         <button type="button" class="btn btn-sm btn-ghost" :disabled="loggingOut" @click="logout">退出登录</button>
       </section>
