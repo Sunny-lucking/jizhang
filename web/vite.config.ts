@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => {
         '/api': { target: authTarget, changeOrigin: true },
         // 主站上传的头像等静态资源
         '/uploads': { target: authTarget, changeOrigin: true },
+        // 主站托管的阿里云一键登录 H5 SDK（/vendor/numberAuth-web-sdk.js）
+        '/vendor': { target: authTarget, changeOrigin: true },
         // 记账业务接口走本服务（统一前缀 /jz/api，本地与线上路径一致）
         '/jz/api': { target: apiTarget, changeOrigin: true },
         // 记账图片上传/访问也走本服务（/jz/uploads/...）
