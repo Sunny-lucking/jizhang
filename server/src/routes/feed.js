@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncRoute, HttpError } from '../lib/http-error.js';
 import { query } from '../mysql.js';
-import { beijingNow, parseMsCursor, todayRange } from '../lib/date.js';
+import { beijingNow, parseMsCursor, todayRange, todayYmd } from '../lib/date.js';
 import { REACTION_CODES, REPORT_REASONS, fail, toBool } from '../lib/validate.js';
 import { requireLogin } from '../lib/auth.js';
 import { parseTxImages } from '../lib/serialize.js';
@@ -64,9 +64,10 @@ async function reactionsByTx(txIds, viewerId) {
 /* ------------------------------ 广场时间流 ------------------------------ */
 
 /**
- * GET /feed：公开动态，只按公开时间倒序（public_at DESC, id DESC），游标分页
- * scope=all（默认，兼容旧客户端）看所有人；scope=mine 只看自己的公开动态（需登录）
- * 返回 { items, nextCursor, todayCount }；todayCount 为当前范围下当日公开记录数
+ * GET /feed：游标分页，按时间倒序（id DESC 兜底）
+ * - scope=all（默认，兼容旧客户端）：全站公开且未下架的动态，按 public_at 排序
+ * - scope=mine（需登录）：自己的全部记账记录（公开 + 私密 + 已下架），按 COALESCE(public_at, created_at) 排序
+ * 返回 { items, nextCursor, todayCount, scope }；todayCount：all=全站今日公开数，mine=我今日记账笔数
  */
 feedApi.get(
   '/feed',
@@ -77,16 +78,22 @@ feedApi.get(
     const scope = req.query.scope === 'mine' ? 'mine' : 'all';
     if (scope === 'mine' && !viewer) throw new HttpError(401, '请先登录', 'UNAUTHORIZED');
 
-    const where = ['t.is_public = 1', 't.admin_hidden = 0'];
+    const where = [];
     const whereParams = [];
     if (scope === 'mine') {
+      // 自己的全部记录，不管是否公开
       where.push('t.user_id = ?');
       whereParams.push(viewer);
+    } else {
+      where.push('t.is_public = 1', 't.admin_hidden = 0');
     }
+    // 排序时间：公开动态用公开时间，私密记录用创建时间
+    const feedTimeExpr = 'COALESCE(t.public_at, t.created_at)';
 
     const params = [viewer, ...whereParams];
     let sql = `
-      SELECT t.id, t.user_id, t.kind, t.amount_cents, t.hide_amount, t.note, t.image_url, t.image_urls, t.occurred_on, t.public_at,
+      SELECT t.id, t.user_id, t.kind, t.amount_cents, t.hide_amount, t.note, t.image_url, t.image_urls, t.occurred_on,
+             t.public_at, t.created_at, t.is_public, t.admin_hidden, ${feedTimeExpr} AS feed_time,
              c.name AS category_name, c.icon AS category_icon,
              u.name AS author_name, u.avatar AS author_avatar, u.avatar_color AS author_avatar_color,
              (SELECT COUNT(*) FROM bk_feed_likes l WHERE l.transaction_id = t.id) AS like_count,
@@ -96,10 +103,10 @@ feedApi.get(
         JOIN users u ON u.id = t.user_id
        WHERE ${where.join(' AND ')}`;
     if (cursor) {
-      sql += ' AND (t.public_at < ? OR (t.public_at = ? AND t.id < ?))';
+      sql += ` AND (${feedTimeExpr} < ? OR (${feedTimeExpr} = ? AND t.id < ?))`;
       params.push(cursor.datetime, cursor.datetime, cursor.id);
     }
-    sql += ' ORDER BY t.public_at DESC, t.id DESC LIMIT ?';
+    sql += ` ORDER BY ${feedTimeExpr} DESC, t.id DESC LIMIT ?`;
     params.push(limit);
 
     const rows = await query(sql, params);
@@ -122,6 +129,10 @@ feedApi.get(
         images,
         occurredOn: String(r.occurred_on).slice(0, 10),
         publicAt: r.public_at || null,
+        createdAt: r.created_at || null,
+        feedTime: r.feed_time || r.public_at || r.created_at || null,
+        isPublic: Boolean(Number(r.is_public)),
+        adminHidden: Boolean(Number(r.admin_hidden)),
         author: {
           id: r.user_id,
           name: r.author_name || '记账用户',
@@ -136,18 +147,26 @@ feedApi.get(
     });
 
     const last = items[items.length - 1];
-    const nextCursor = rows.length === limit && last ? `${cursorMs(last.publicAt)}_${last.id}` : null;
+    const nextCursor = rows.length === limit && last ? `${cursorMs(last.feedTime)}_${last.id}` : null;
 
-    const { start, end } = todayRange();
-    const countWhere = ['is_public = 1', 'admin_hidden = 0', 'public_at >= ?', 'public_at < ?'];
-    const countParams = [start, end];
+    let todayCount;
     if (scope === 'mine') {
-      countWhere.push('user_id = ?');
-      countParams.push(viewer);
+      // 我今天记的账（含未公开）
+      const [cnt] = await query('SELECT COUNT(*) AS n FROM bk_transactions WHERE user_id = ? AND occurred_on = ?', [
+        viewer,
+        todayYmd(),
+      ]);
+      todayCount = Number(cnt?.n || 0);
+    } else {
+      const { start, end } = todayRange();
+      const [cnt] = await query(
+        'SELECT COUNT(*) AS n FROM bk_transactions WHERE is_public = 1 AND admin_hidden = 0 AND public_at >= ? AND public_at < ?',
+        [start, end],
+      );
+      todayCount = Number(cnt?.n || 0);
     }
-    const [cnt] = await query(`SELECT COUNT(*) AS n FROM bk_transactions WHERE ${countWhere.join(' AND ')}`, countParams);
 
-    res.json({ items, nextCursor, todayCount: Number(cnt?.n || 0), scope });
+    res.json({ items, nextCursor, todayCount, scope });
   }),
 );
 

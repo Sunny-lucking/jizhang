@@ -173,6 +173,8 @@ function closeNotice() {
 
 function updateItem(id: number, patch: Partial<FeedItem>) {
   items.value = items.value.map((it) => (it.id === id ? { ...it, ...patch } : it));
+  // 公开状态变化：通知其他页面（账本等）刷新
+  if (patch.isPublic !== undefined) meta.bump();
 }
 
 function openReport(item: FeedItem) {
@@ -193,8 +195,10 @@ async function onAction(item: FeedItem) {
   if (!ok) return;
   try {
     await api.updateTx(item.id, { isPublic: false, hideAmount: false });
-    items.value = items.value.filter((it) => it.id !== item.id);
-    todayCount.value = Math.max(0, todayCount.value - 1);
+    if (scope.value === 'all') {
+      items.value = items.value.filter((it) => it.id !== item.id);
+      todayCount.value = Math.max(0, todayCount.value - 1);
+    }
     toast('已取消公开', 'success');
     meta.bump();
   } catch (err) {
@@ -318,7 +322,7 @@ onBeforeUnmount(() => {
         <div class="feed-head">
           <div>
             <h1 class="page-title">{{ scope === 'mine' ? '我的记账动态' : '大家的记账动态' }}</h1>
-            <p class="page-sub">{{ scope === 'mine' ? '只显示我公开到广场的记录' : '看看大家最近记了什么 · 只按公开时间排序，没有排名' }}</p>
+            <p class="page-sub">{{ scope === 'mine' ? '我的全部记录（公开和私密都在这里）' : '看看大家最近记了什么 · 只按公开时间排序，没有排名' }}</p>
           </div>
         </div>
 
@@ -346,7 +350,7 @@ onBeforeUnmount(() => {
               所有人
             </button>
           </div>
-          <span class="scope-hint muted tiny">{{ scope === 'mine' ? '我公开到广场的记录' : '大家公开到广场的记录' }}</span>
+          <span class="scope-hint muted tiny">{{ scope === 'mine' ? '我的全部记录（公开 + 私密）' : '大家公开到广场的记录' }}</span>
         </div>
 
         <!-- 首页小伙伴：可切换 8 个卡通形象，记账成功 / 超预算时联动反应 -->
@@ -361,7 +365,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="todayCount > 0 && !loading" class="today-hint">
-          {{ scope === 'mine' ? `今天我已公开 ${todayCount} 笔` : `今天已有 ${todayCount} 笔公开记录` }} · 按公开时间倒序
+          {{ scope === 'mine' ? `今天记了 ${todayCount} 笔` : `今天已有 ${todayCount} 笔公开记录` }} · 按时间倒序
         </div>
 
         <!-- 首次加载骨架 -->
@@ -391,18 +395,18 @@ onBeforeUnmount(() => {
         <div v-else-if="scope === 'mine' && !auth.user" class="card empty">
           <div class="empty-emoji" aria-hidden="true">🔐</div>
           <h3>登录后查看自己的记账动态</h3>
-          <p>登录后，这里默认只显示你公开到广场的记录；也可以先看看所有人的动态。</p>
+          <p>登录后，这里会显示你的全部记录（公开和私密）；也可以先看看所有人的动态。</p>
           <div class="empty-actions">
             <button type="button" class="btn btn-primary" @click="auth.openLogin()">登录 / 注册</button>
             <button type="button" class="btn btn-soft" @click="setScope('all')">先看看所有人</button>
           </div>
         </div>
 
-        <!-- 空态：自己的公开动态为空 -->
+        <!-- 空态：自己的记录为空 -->
         <div v-else-if="scope === 'mine' && !items.length" class="card empty">
           <div class="empty-emoji" aria-hidden="true">📝</div>
-          <h3>你还没有公开的记账动态</h3>
-          <p>记一笔时打开「公开到广场」，你的记录就会出现在这里。</p>
+          <h3>你还没有记账</h3>
+          <p>记下第一笔吧，不管是否公开，你的记录都会出现在这里。</p>
           <div class="empty-actions">
             <button type="button" class="btn btn-primary" @click="record.openNew()">记一笔</button>
             <button type="button" class="btn btn-soft" @click="setScope('all')">看看所有人</button>
@@ -441,12 +445,12 @@ onBeforeUnmount(() => {
 
       <aside class="feed-rail">
         <div class="card rail-card">
-          <div class="rail-t">{{ scope === 'mine' ? '今日我的公开' : '今日广场' }}</div>
+          <div class="rail-t">{{ scope === 'mine' ? '今日我的记账' : '今日广场' }}</div>
           <div class="rail-num num">{{ todayCount }} <span class="rail-unit">笔</span></div>
           <div class="rail-sub">
             {{
               scope === 'mine'
-                ? `今天我公开了 ${todayCount} 笔；这个范围只显示你自己的记录。`
+                ? `今天我记了 ${todayCount} 笔；这个范围显示你的全部记录（公开和私密）。`
                 : `今天已有 ${todayCount} 笔公开记录；不显示名次，也不比较金额。`
             }}
           </div>

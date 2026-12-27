@@ -118,6 +118,12 @@ export interface FeedItem {
   images: string[];
   occurredOn: string;
   publicAt: string | null;
+  createdAt?: string | null;
+  /** 列表排序/显示用时间：公开记录为公开时间，私密记录为创建时间 */
+  feedTime?: string | null;
+  /** 是否公开到广场（「只看自己」范围里私密记录也会出现） */
+  isPublic: boolean;
+  adminHidden: boolean;
   author: FeedAuthor;
   isMine: boolean;
   likedByMe: boolean;

@@ -26,7 +26,14 @@ const REACTIONS: { code: ReactionCode; emoji: string; label: string }[] = [
   { code: 'ouch', emoji: '🥲', label: '心疼钱包' },
 ];
 
-const timeText = computed(() => relativeTime(props.item.publicAt));
+const timeText = computed(() => relativeTime(props.item.feedTime || props.item.publicAt || props.item.createdAt || null));
+// 自己的记录显示是否公开的标识（私密 / 公开 / 已下架）
+const visibility = computed<{ text: string; cls: string } | null>(() => {
+  if (!props.item.isMine) return null;
+  if (!props.item.isPublic) return { text: '私密', cls: 'private' };
+  if (props.item.adminHidden) return { text: '已下架', cls: 'hidden' };
+  return { text: '公开', cls: 'public' };
+});
 const today = todayYmd();
 const occurredIsToday = computed(() => props.item.occurredOn === today);
 const hideAmount = computed(() => props.item.hideAmount || props.item.amountCents === null);
@@ -115,6 +122,28 @@ function onCancelPublic() {
   menuOpen.value = false;
   if (props.item.isMine) emit('report', props.item); // 复用同一事件透传，由父级按 isMine 区分处理
 }
+
+const publishing = ref(false);
+// 私密记录：直接公开到广场（成功后卡片上的标识变为「公开」）
+async function onPublish() {
+  menuOpen.value = false;
+  if (!props.item.isMine || props.item.isPublic || publishing.value) return;
+  publishing.value = true;
+  try {
+    const r = await api.updateTx(props.item.id, { isPublic: true, hideAmount: false });
+    emit('updated', {
+      isPublic: true,
+      hideAmount: false,
+      publicAt: r.transaction.publicAt,
+      feedTime: r.transaction.publicAt || props.item.feedTime,
+    });
+    toast('已公开到广场', 'success');
+  } catch (err) {
+    toast(err instanceof Error ? err.message : '公开失败', 'error');
+  } finally {
+    publishing.value = false;
+  }
+}
 </script>
 
 <template>
@@ -135,6 +164,7 @@ function onCancelPublic() {
         <div class="row" style="gap: 6px">
           <span class="author ell">{{ item.author.name }}</span>
           <span class="tag" v-if="item.isMine">我</span>
+          <span v-if="visibility" class="vis-tag" :class="visibility.cls">{{ visibility.text }}</span>
           <span class="muted tiny">记了一笔</span>
         </div>
         <div class="muted tiny">{{ timeText }}</div>
@@ -142,7 +172,8 @@ function onCancelPublic() {
       <div class="menu-wrap">
         <button type="button" class="btn-icon" aria-label="更多操作" :aria-expanded="menuOpen" @click.stop="onMore">···</button>
         <div v-if="menuOpen" class="mini-menu" @click.stop>
-          <button v-if="item.isMine" type="button" class="mini-item" @click="onCancelPublic">取消公开</button>
+          <button v-if="item.isMine && item.isPublic" type="button" class="mini-item" @click="onCancelPublic">取消公开</button>
+          <button v-else-if="item.isMine" type="button" class="mini-item" @click="onPublish">公开到广场</button>
           <button v-else type="button" class="mini-item" @click="menuOpen = false; emit('report', item)">举报</button>
         </div>
       </div>
@@ -175,7 +206,7 @@ function onCancelPublic() {
       </div>
     </div>
 
-    <div class="feed-actions">
+    <div v-if="item.isPublic" class="feed-actions">
       <button
         type="button"
         class="pill like-pill"
@@ -227,6 +258,28 @@ function onCancelPublic() {
 .author {
   font-weight: 700;
   font-size: 14.5px;
+}
+/* 自己的记录：是否公开的标识（公开 / 私密 / 已下架） */
+.vis-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.vis-tag.public {
+  color: #0e9f6e;
+  background: #e9f7f1;
+}
+.vis-tag.private {
+  color: #6b6b76;
+  background: #f0f0f3;
+}
+.vis-tag.hidden {
+  color: #dc2626;
+  background: #fdecec;
 }
 /* 头像可点：弹出聊天对话框 */
 .avatar-btn {
