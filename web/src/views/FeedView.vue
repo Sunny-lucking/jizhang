@@ -95,7 +95,7 @@ async function refreshWithNew(): Promise<void> {
 function isPullTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return !target.closest(
-    '.tabbar, .mobile-head, .sidebar, .overlay, .sheet, .fab, .btt, .toasts, .mascot-picker, button, a, input, textarea, select',
+    '.tabbar, .px-header, .mobile-head, .sidebar, .overlay, .sheet, .fab, .btt, .toasts, .mascot-picker, button, a, input, textarea, select',
   );
 }
 function onTouchStart(e: TouchEvent): void {

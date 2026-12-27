@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { LoginSheet, useAuthStore } from '@peigexing/auth-kit/vue';
+import { AppHeader, LoginSheet, useAuthStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
 import HeaderActions from '@/components/HeaderActions.vue';
 import MobileTabBar from '@/components/MobileTabBar.vue';
 import RecordSheet from '@/components/RecordSheet.vue';
@@ -16,6 +16,15 @@ const route = useRoute();
 const auth = useAuthStore();
 const meta = useMetaStore();
 const record = useRecordStore();
+
+// 左上角统一培歌行标识（参考黄金矿工的公共头部）：品牌名培歌行 + 本应用副标题，点击回主站
+const brand: HeaderBrand = {
+  mark: '账',
+  name: '培歌行',
+  sub: '小账本 · 大家的记账动态',
+  ariaLabel: '培歌行首页',
+  to: 'https://123.249.108.2',
+};
 
 const nav = computed(() => String(route.meta.nav || 'feed'));
 // 首页与账本用 KeepAlive 缓存，来回切换不重新加载；退出登录时账本自身监听登录态切回 0 值空态
@@ -60,10 +69,13 @@ function openAdd() {
 <template>
   <div class="app-shell">
     <aside class="sidebar">
-      <RouterLink to="/" class="side-brand" aria-label="小账本首页">
+      <a class="side-brand" :href="brand.to" :aria-label="brand.ariaLabel">
         <span class="logo-mark">账</span>
-        <span class="brand-name">小账本</span>
-      </RouterLink>
+        <span class="side-brand-text">
+          <span class="brand-name">培歌行</span>
+          <span class="brand-sub">小账本 · 大家的记账动态</span>
+        </span>
+      </a>
 
       <nav class="side-nav" aria-label="主导航">
         <RouterLink to="/" class="side-item" :class="{ on: route.path === '/' }">
@@ -91,16 +103,7 @@ function openAdd() {
     </aside>
 
     <div class="app-main">
-      <header class="mobile-head">
-        <RouterLink to="/" class="brand" aria-label="小账本首页">
-          <span class="logo-mark">账</span>
-          <span>
-            <span class="brand-name" style="display: block">小账本</span>
-            <span class="brand-sub" style="display: block">大家的记账动态</span>
-          </span>
-        </RouterLink>
-        <div class="head-actions"><HeaderActions /></div>
-      </header>
+      <AppHeader class="mobile-app-header" :brand="brand" />
 
       <router-view v-slot="{ Component, route: r }">
         <transition name="page" mode="out-in">
