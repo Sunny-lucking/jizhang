@@ -42,16 +42,43 @@ function onTouchEnd(e: TouchEvent): void {
   }
 }
 
-let beforeOpen = '';
+/** 锁住底层页面滚动（ios/安卓/桌面都生效）：固定 body 并记录/恢复滚动位置 */
+let scrollLock: { scrollY: number; bodyStyle: string; htmlOverflow: string } | null = null;
+
+function lockPageScroll(): void {
+  if (scrollLock) return;
+  const body = document.body;
+  const html = document.documentElement;
+  const scrollY = window.scrollY || html.scrollTop || 0;
+  const scrollbarW = window.innerWidth - html.clientWidth;
+  scrollLock = { scrollY, bodyStyle: body.style.cssText, htmlOverflow: html.style.overflow };
+  html.style.overflow = 'hidden';
+  body.style.position = 'fixed';
+  body.style.top = `-${scrollY}px`;
+  body.style.left = '0';
+  body.style.right = '0';
+  body.style.width = '100%';
+  body.style.overflow = 'hidden';
+  if (scrollbarW > 0) body.style.paddingRight = `${scrollbarW}px`;
+}
+
+function unlockPageScroll(): void {
+  if (!scrollLock) return;
+  const { scrollY, bodyStyle, htmlOverflow } = scrollLock;
+  scrollLock = null;
+  document.body.style.cssText = bodyStyle;
+  document.documentElement.style.overflow = htmlOverflow;
+  window.scrollTo(0, scrollY);
+}
+
 watch(
   () => viewerState.open,
   (open) => {
     if (open) {
-      beforeOpen = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+      lockPageScroll();
       imgLoaded.value = false;
     } else {
-      document.body.style.overflow = beforeOpen;
+      unlockPageScroll();
     }
   },
   { immediate: true },
@@ -60,7 +87,7 @@ watch(
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
-  document.body.style.overflow = beforeOpen;
+  unlockPageScroll();
 });
 </script>
 
@@ -76,6 +103,8 @@ onBeforeUnmount(() => {
         @click.self="closeImageViewer"
         @touchstart.passive="onTouchStart"
         @touchend.passive="onTouchEnd"
+        @touchmove.prevent
+        @wheel.prevent
       >
         <button type="button" class="viewer-close" aria-label="关闭" @click="closeImageViewer">✕</button>
         <Transition name="viewer-ph">
@@ -118,6 +147,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 20px;
   overscroll-behavior: contain;
+  touch-action: none;
 }
 .viewer-img {
   max-width: min(94vw, 1200px);
