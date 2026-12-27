@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { AppHeader, LoginSheet, MessageDialog, useAuthStore, useMessagesStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
-import HeaderActions from '@/components/HeaderActions.vue';
+import { AppHeader, HeaderActions, LoginSheet, MessageDialog, useAuthStore, useMessagesStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
 import MobileTabBar from '@/components/MobileTabBar.vue';
 import RecordSheet from '@/components/RecordSheet.vue';
 import ToastStack from '@/components/ToastStack.vue';
