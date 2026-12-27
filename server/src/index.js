@@ -16,6 +16,9 @@ import { budgetsApi } from './routes/budgets.js';
 import { statsApi } from './routes/stats.js';
 import { adminApi } from './routes/admin.js';
 import { uploadsApi } from './routes/uploads.js';
+import { ensureThumb, isUploadName, parseThumbWidth, pruneThumbCache } from './lib/thumbs.js';
+
+void pruneThumbCache().catch(() => {});
 
 // 启动时确保 bk_* 表存在（只建自己的表，不动主站表结构）
 await ensureSchema().catch((err) => {
@@ -51,6 +54,24 @@ app.use('/jz/api', attachUser);
 
 // 业务接口统一前缀 /jz/api
 app.use('/jz/api', uploadsApi, bootstrapApi, feedApi, transactionsApi, categoriesApi, accountsApi, budgetsApi, statsApi, adminApi);
+
+// 记账图片缩略图：GET /jz/uploads/<file>?w=320（按需生成并缓存到 .thumbs，原图不变）
+app.get('/jz/uploads/:name', async (req, res, next) => {
+  const width = parseThumbWidth(req.query.w);
+  if (!width) return next();
+  if (!isUploadName(req.params.name)) return next();
+  try {
+    const file = await ensureThumb(req.params.name, width);
+    if (!file) return next();
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.sendFile(file);
+  } catch (err) {
+    console.error('[thumb] 生成失败，回退原图：', req.params.name, width, err?.message);
+    next();
+  }
+});
 
 // 记账图片：静态托管上传目录（文件名随机、内容不可变；禁止 MIME 嗅探）
 app.use(

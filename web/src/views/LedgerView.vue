@@ -14,6 +14,7 @@ import { markRecentTx, uiState } from '@/stores/ui';
 import { openImageViewer } from '@/stores/viewer';
 import { formatTxAmount, formatYuan } from '@/lib/money';
 import { currentMonth, dayLabel, monthLabel } from '@/lib/date';
+import { thumbUrl } from '@/lib/image';
 import type { LedgerFilters, Transaction, TxListResponse, TxQuery, TxSummary } from '@/types';
 
 defineOptions({ name: 'LedgerView' });
@@ -524,7 +525,7 @@ onBeforeUnmount(() => window.clearTimeout(qTimer));
               <div class="tx-sub muted tiny ell">{{ tx.note || tx.account.name }}</div>
             </div>
             <button v-if="tx.imageUrl" type="button" class="tx-thumb-btn" aria-label="查看大图" @click.stop="openImageViewer(tx.imageUrl)">
-              <CuteImage :src="tx.imageUrl" class="tx-thumb" alt="" loading="lazy" size="sm" />
+              <CuteImage :src="thumbUrl(tx.imageUrl, 160)" class="tx-thumb" alt="" loading="lazy" size="sm" />
             </button>
             <span class="tx-amt num" :class="{ income: tx.kind === 'income' }">{{ formatTxAmount(tx.kind, tx.amountCents) }}</span>
             <button type="button" class="btn-icon tx-more" aria-label="更多操作" @click.stop="actionTx = tx">···</button>

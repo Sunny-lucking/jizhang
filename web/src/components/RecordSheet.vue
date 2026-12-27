@@ -10,6 +10,7 @@ import { openImageViewer } from '@/stores/viewer';
 import CuteImage from '@/components/CuteImage.vue';
 import { centsToYuanInput, formatYuan, sanitizeYuanInput, yuanInputToCents } from '@/lib/money';
 import { todayYmd } from '@/lib/date';
+import { compressImage, thumbUrl } from '@/lib/image';
 import type { Category, Kind, TxPayload } from '@/types';
 
 const record = useRecordStore();
@@ -173,7 +174,8 @@ async function onPickImage(e: Event) {
   }
   uploading.value = true;
   try {
-    const r = await api.uploadImage(file);
+    const prepared = await compressImage(file);
+    const r = await api.uploadImage(prepared);
     imageUrl.value = r.url;
   } catch (err) {
     toast(err instanceof Error ? err.message : '图片上传失败', 'error');
@@ -436,7 +438,7 @@ async function remove() {
               />
               <div v-if="imageUrl" class="img-preview-wrap">
                 <button type="button" class="img-preview-btn" title="查看大图" @click="imageUrl && openImageViewer(imageUrl)">
-                  <CuteImage :src="imageUrl" class="img-preview" alt="记账图片预览" loading="eager" size="lg" />
+                  <CuteImage :src="thumbUrl(imageUrl, 320)" class="img-preview" alt="记账图片预览" loading="eager" size="lg" />
                 </button>
                 <div class="img-actions">
                   <button type="button" class="pill" :disabled="uploading" @click="fileEl?.click()">

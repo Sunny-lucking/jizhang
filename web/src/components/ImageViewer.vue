@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { closeImageViewer, stepImageViewer, viewerState } from '@/stores/viewer';
+import { thumbUrl } from '@/lib/image';
 
-const current = computed(() => viewerState.urls[viewerState.index] || '');
+// 大图也走 1280 档缩略图（清晰度足够，体积通常只有原图的几十分之一）；非本服务地址原样加载
+const current = computed(() => thumbUrl(viewerState.urls[viewerState.index] || '', 1280));
 const total = computed(() => viewerState.urls.length);
 const imgLoaded = ref(false);
 watch(current, () => {

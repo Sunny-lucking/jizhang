@@ -6,6 +6,7 @@ import { openImageViewer } from '@/stores/viewer';
 import { uiState } from '@/stores/ui';
 import { formatMoney } from '@/lib/money';
 import { relativeTime, shortDate, todayYmd } from '@/lib/date';
+import { thumbUrl } from '@/lib/image';
 import UserAvatar from '@/components/UserAvatar.vue';
 import CuteImage from '@/components/CuteImage.vue';
 import type { FeedItem, ReactionCode } from '@/types';
@@ -142,7 +143,7 @@ function onCancelPublic() {
         </div>
         <p v-if="item.note" class="feed-note">{{ item.note }}</p>
         <button v-if="item.imageUrl" type="button" class="feed-img-link" title="查看大图" @click="openImageViewer(item.imageUrl)">
-          <CuteImage :src="item.imageUrl" class="feed-img" alt="记账图片" loading="lazy" size="md" />
+          <CuteImage :src="thumbUrl(item.imageUrl, 320)" class="feed-img" alt="记账图片" loading="lazy" size="md" />
         </button>
         <div v-if="!occurredIsToday" class="muted tiny" style="margin-top: 2px">记账日期 {{ shortDate(item.occurredOn) }}</div>
       </div>
