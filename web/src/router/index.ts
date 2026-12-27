@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@peigexing/auth-kit/vue';
 
 const router = createRouter({
   // 线上部署在子路径 /jz/：构建时 VITE_BASE=/jz/，import.meta.env.BASE_URL 即 /jz/
@@ -26,6 +27,18 @@ const router = createRouter({
       component: () => import('@/views/BudgetsView.vue'),
       meta: { nav: 'ledger', sub: 'budgets' },
     },
+    {
+      path: '/messages',
+      name: 'messages',
+      component: () => import('@/views/MessagesView.vue'),
+      meta: { nav: 'messages', auth: true },
+    },
+    {
+      path: '/messages/:id',
+      name: 'message-thread',
+      component: () => import('@/views/MessageThreadView.vue'),
+      meta: { nav: 'messages', auth: true },
+    },
     { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { nav: 'me' } },
     {
       path: '/accounts',
@@ -41,6 +54,18 @@ const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+});
+
+router.beforeEach((to) => {
+  if (to.meta.auth) {
+    try {
+      const auth = useAuthStore();
+      if (!auth.user && !auth.sheetOpen) auth.openLogin();
+    } catch {
+      /* pinia 尚未激活时忽略 */
+    }
+  }
+  return true;
 });
 
 export default router;

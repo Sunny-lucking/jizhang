@@ -25,8 +25,8 @@ export default defineConfig(({ mode }) => {
       strictPort: false,
       host: '0.0.0.0',
       proxy: {
-        // 统一登录接口走主站（线上由 Nginx 把 /api/auth 反代到主站）
-        '/api/auth': { target: authTarget, changeOrigin: true },
+        // 统一登录 + 公共消息接口走主站（线上同源 /api 直接由 Nginx 交给主站 8787）
+        '/api': { target: authTarget, changeOrigin: true },
         // 主站上传的头像等静态资源
         '/uploads': { target: authTarget, changeOrigin: true },
         // 记账业务接口走本服务（统一前缀 /jz/api，本地与线上路径一致）

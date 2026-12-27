@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { AppHeader, LoginSheet, useAuthStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
+import { AppHeader, LoginSheet, useAuthStore, useMessagesStore, type HeaderBrand } from '@peigexing/auth-kit/vue';
 import HeaderActions from '@/components/HeaderActions.vue';
 import MobileTabBar from '@/components/MobileTabBar.vue';
 import RecordSheet from '@/components/RecordSheet.vue';
@@ -16,6 +16,21 @@ const route = useRoute();
 const auth = useAuthStore();
 const meta = useMetaStore();
 const record = useRecordStore();
+const messages = useMessagesStore();
+
+// 未读消息轮询：登录后开始，退出清零
+watch(
+  () => auth.user?.id,
+  (id) => {
+    if (id) messages.startPolling();
+    else {
+      messages.stopPolling();
+      messages.unread = 0;
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => messages.stopPolling());
 
 // 左上角统一培歌行标识（参考黄金矿工的公共头部）：品牌名培歌行 + 本应用副标题，点击回主站
 const brand: HeaderBrand = {
@@ -84,6 +99,10 @@ function openAdd() {
         <RouterLink to="/ledger" class="side-item" :class="{ on: nav === 'ledger' }">
           <span class="ico" aria-hidden="true">📒</span>账本
         </RouterLink>
+        <RouterLink to="/messages" class="side-item" :class="{ on: route.path.startsWith('/messages') }">
+          <span class="ico" aria-hidden="true">💬</span>消息
+          <i v-if="messages.unread > 0" class="side-msg-badge">{{ messages.unread > 99 ? '99+' : messages.unread }}</i>
+        </RouterLink>
         <RouterLink to="/me" class="side-item" :class="{ on: route.path === '/me' }">
           <span class="ico" aria-hidden="true">👤</span>我的
         </RouterLink>
@@ -103,7 +122,7 @@ function openAdd() {
     </aside>
 
     <div class="app-main">
-      <AppHeader class="mobile-app-header" :brand="brand" />
+      <AppHeader class="mobile-app-header" :brand="brand" guide-key="jz" />
 
       <router-view v-slot="{ Component, route: r }">
         <transition name="page" mode="out-in">
@@ -124,3 +143,21 @@ function openAdd() {
     <MascotPicker />
   </div>
 </template>
+
+<style>
+.side-item { position: relative; }
+.side-msg-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+</style>
