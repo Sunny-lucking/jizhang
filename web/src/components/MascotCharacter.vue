@@ -896,7 +896,7 @@ const CLASS_OF: Record<MascotArtId, string> = {
     -webkit-tap-highlight-color: transparent;
     transform-origin: 50% 100%;
   }
-  .mascot-art svg {
+  .mascot-art > svg {
     display: block;
     width: 100%;
     height: auto;
@@ -904,7 +904,7 @@ const CLASS_OF: Record<MascotArtId, string> = {
     transform-origin: 50% 100%;
     filter: drop-shadow(0 8px 12px rgba(226, 150, 20, .14));
   }
-  .mascot-art.m-coin svg {
+  .mascot-art.m-coin > svg {
     transform-origin: 50% 92%;
   }
   .mascot-art:focus-visible {
@@ -923,7 +923,7 @@ const CLASS_OF: Record<MascotArtId, string> = {
   /* ===== 小金币精灵 · 小金 ===== */
   /* ===== 吉祥物 SVG 与动效 ===== */
   .mascot-art { position: relative; width: 168px; }
-  .mascot-art svg {
+  .mascot-art > svg {
     display: block;
     width: 100%;
     height: auto;
@@ -936,7 +936,7 @@ const CLASS_OF: Record<MascotArtId, string> = {
     user-select: none;
   }
   .mascot-art:focus-visible { outline: none; }
-  .mascot-art:focus-visible svg { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 8px rgba(255, 43, 78, .55)); }
+  .mascot-art:focus-visible > svg { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 8px rgba(255, 43, 78, .55)); }
 
   .m-jump {
     transform-box: fill-box;
@@ -1511,22 +1511,22 @@ const CLASS_OF: Record<MascotArtId, string> = {
     transform: translate(calc(var(--look-x, 0) * 2.6px), calc(var(--look-y, 0) * 2.1px));
   }
   /* 身体随视线轻微转向（3D 翻转 / 探头时让位给专属动画） */
-  .mascot-art:not(.is-still):not(.is-flip):not(.is-peek) svg {
+  .mascot-art:not(.is-still):not(.is-flip):not(.is-peek) > svg {
     transform: rotate(calc(var(--look-x, 0) * 2.2deg)) translateX(calc(var(--look-x, 0) * 2.4px));
   }
 
   /* ===== 9 个扩展动作的通用身体动画（作用于 8 个形象） ===== */
-  .is-walk svg   { animation: xa-walk 1.05s ease-in-out infinite; }
-  .is-sleep svg  { animation: xa-sleep 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
-  .is-upgrade svg { animation: xa-upgrade 2.8s ease-in-out infinite; }
+  .is-walk > svg   { animation: xa-walk 1.05s ease-in-out infinite; }
+  .is-sleep > svg  { animation: xa-sleep 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  .is-upgrade > svg { animation: xa-upgrade 2.8s ease-in-out infinite; }
   .is-flip { perspective: 700px; }
-  .is-flip svg   { animation: xa-flip 2.6s cubic-bezier(.45, .05, .4, .95) infinite; transform-origin: 50% 46%; }
-  .is-wave svg   { animation: xa-wave 1.5s ease-in-out infinite; transform-origin: 50% 100%; }
-  .is-eat svg    { animation: xa-chew 3s ease-in-out infinite; transform-origin: 50% 50%; }
-  .is-star svg   { animation: xa-star 1.8s ease-in-out infinite; }
-  .is-dance svg  { animation: xa-dance 1s ease-in-out infinite; transform-origin: 50% 100%; }
+  .is-flip > svg   { animation: xa-flip 2.6s cubic-bezier(.45, .05, .4, .95) infinite; transform-origin: 50% 46%; }
+  .is-wave > svg   { animation: xa-wave 1.5s ease-in-out infinite; transform-origin: 50% 100%; }
+  .is-eat > svg    { animation: xa-chew 3s ease-in-out infinite; transform-origin: 50% 50%; }
+  .is-star > svg   { animation: xa-star 1.8s ease-in-out infinite; }
+  .is-dance > svg  { animation: xa-dance 1s ease-in-out infinite; transform-origin: 50% 100%; }
   .is-peek { clip-path: inset(0 -14% 0 -14%); }
-  .is-peek svg   { animation: xa-peek 3.6s cubic-bezier(.3, .8, .4, 1) infinite; transform-origin: 50% 100%; }
+  .is-peek > svg   { animation: xa-peek 3.6s cubic-bezier(.3, .8, .4, 1) infinite; transform-origin: 50% 100%; }
   /* 翻转时停掉内部呼吸，让 3D 轮廓更干净 */
   .is-flip .m-bob, .is-flip .pg-bob, .is-flip .ct-bob, .is-flip .cl-bob,
   .is-flip .pg-ear, .is-flip .pg-tail, .is-flip .bk-ribbon,
