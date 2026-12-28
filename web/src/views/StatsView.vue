@@ -95,13 +95,22 @@ function pctText(cur: number, prev: number): string {
   return `较上期 ${p > 0 ? '+' : ''}${p}%`;
 }
 
+/** 金额字符数越多，字号越小，保证「结余」等大额负数在窄屏卡片里也能完整显示 */
+function kpiSize(cents: number): string {
+  const len = `${cents < 0 ? '-' : ''}¥${formatYuan(cents)}`.length;
+  if (len >= 13) return 'size-3';
+  if (len >= 11) return 'size-2';
+  if (len >= 9) return 'size-1';
+  return '';
+}
+
 const kpiCards = computed(() => {
   const k = data.value?.kpi;
   if (!k) return [];
   return [
-    { title: '支出', cents: k.expenseCents, prev: k.prevExpenseCents, cls: 'expense' },
-    { title: '收入', cents: k.incomeCents, prev: k.prevIncomeCents, cls: 'income' },
-    { title: '结余', cents: k.netCents, prev: k.prevNetCents, cls: 'net' },
+    { title: '支出', cents: k.expenseCents, prev: k.prevExpenseCents, cls: 'expense', size: kpiSize(k.expenseCents) },
+    { title: '收入', cents: k.incomeCents, prev: k.prevIncomeCents, cls: 'income', size: kpiSize(k.incomeCents) },
+    { title: '结余', cents: k.netCents, prev: k.prevNetCents, cls: 'net', size: kpiSize(k.netCents) },
   ];
 });
 
@@ -228,7 +237,7 @@ function openAdd() {
       <div class="kpi-grid">
         <div v-for="c in kpiCards" :key="c.title" class="card kpi-card">
           <div class="muted tiny">{{ c.title }}</div>
-          <div class="kpi-num num" :class="c.cls">
+          <div class="kpi-num num" :class="[c.cls, c.size]">
             <CountUpMoney :cents="c.cents" />
           </div>
           <div v-if="pctText(c.cents, c.prev)" class="kpi-pct tiny num muted">{{ pctText(c.cents, c.prev) }}</div>
@@ -320,8 +329,13 @@ function openAdd() {
 }
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (min-width: 390px) {
+  .kpi-grid {
+    gap: 8px;
+  }
 }
 @media (min-width: 720px) {
   .kpi-grid {
@@ -329,10 +343,15 @@ function openAdd() {
   }
 }
 .kpi-card {
-  padding: 12px 12px 10px;
+  padding: 12px 10px 10px;
   min-width: 0;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
   animation: card-3d-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (min-width: 390px) {
+  .kpi-card {
+    padding: 12px 12px 10px;
+  }
 }
 .kpi-card:nth-child(2) {
   animation-delay: 60ms;
@@ -351,18 +370,26 @@ function openAdd() {
   }
 }
 .kpi-num {
-  font-size: 17px;
+  font-size: clamp(13.5px, 4.2vw, 21px);
   font-weight: 700;
   line-height: 1.35;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
-@media (min-width: 520px) {
-  .kpi-num {
-    font-size: 21px;
-  }
+/* 金额更长时自动缩小字号，避免「-¥108.00」这类结余被截断 */
+.kpi-num.size-1 {
+  font-size: clamp(12px, 3.7vw, 18px);
+}
+.kpi-num.size-2 {
+  font-size: clamp(10.5px, 3.3vw, 16px);
+  letter-spacing: -0.2px;
+}
+.kpi-num.size-3 {
+  font-size: clamp(9.5px, 2.95vw, 14px);
+  letter-spacing: -0.3px;
 }
 .kpi-num.expense {
   color: var(--expense);
