@@ -531,9 +531,10 @@ onBeforeUnmount(() => {
 }
 .scope-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   min-width: 0;
 }
 .scope-tabs {
@@ -570,15 +571,19 @@ onBeforeUnmount(() => {
 .scope-tab:active {
   transform: scale(0.97);
 }
+/* 说明文字不截断：窄屏时换到下一行完整显示，宽屏再与切换按钮同行靠右 */
 .scope-hint {
+  flex: 1 1 100%;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.45;
+  padding-left: 2px;
 }
-@media (max-width: 359px) {
+@media (min-width: 720px) {
   .scope-hint {
-    display: none;
+    flex: 1 1 auto;
+    text-align: right;
   }
 }
 .empty-actions {
